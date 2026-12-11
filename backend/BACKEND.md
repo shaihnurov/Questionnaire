@@ -66,6 +66,8 @@ Tests: `backend/tests/QuizFactory.UnitTests`, `QuizFactory.IntegrationTests`.
 
 Из каталога `backend/` выполните `dotnet run --project src/QuizFactory.Api`. Профиль HTTP использует порт 5174. Для запуска без профиля укажите `ASPNETCORE_URLS`, например `http://localhost:5174`.
 
-- `ConnectionStrings__Postgres` задаёт строку подключения PostgreSQL. API запускается и без неё, при этом `/health` возвращает `503 Unhealthy` до появления доступной базы.
+- При заданной `ConnectionStrings__Postgres` API применяет миграции до приёма запросов. Ошибка миграции записывается в журнал и останавливает запуск. В Docker Compose API запускается после готовности PostgreSQL и перезапускается при ошибке.
+- При пустой строке подключения API пропускает миграции и возвращает `503 Unhealthy` на `/health`.
+- Интеграционные тесты PostgreSQL запускают `postgres:17-alpine` через Testcontainers. Для `dotnet test` нужен доступ к Docker Engine.
 - `/openapi/v1.json` публикует схему для генератора типов frontend.
 - `appsettings.example.json` показывает структуру конфигурации. Уровень журналирования можно задать переменной `Serilog__MinimumLevel__Default`.

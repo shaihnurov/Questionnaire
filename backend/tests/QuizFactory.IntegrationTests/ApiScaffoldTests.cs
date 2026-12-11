@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 
 namespace QuizFactory.IntegrationTests;
 
@@ -17,18 +18,32 @@ namespace QuizFactory.IntegrationTests;
 public class ApiScaffoldTests(WebApplicationFactory<Program> factory) : IClassFixture<WebApplicationFactory<Program>>
 {
     /// <summary>
-    /// Возвращает 503, когда PostgreSQL недоступен
+    /// Возвращает 503, когда строка подключения не задана
     /// </summary>
     [Fact]
-    public async Task HealthReportsUnavailablePostgres()
+    public async Task HealthReportsMissingPostgresConfiguration()
     {
         await using var app = factory.WithWebHostBuilder(builder => builder.ConfigureAppConfiguration((_, config) =>
-            config.AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:Postgres"] = "Host=127.0.0.1;Port=1;Timeout=1" })));
+            config.AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:Postgres"] = "" })));
         using var client = app.CreateClient();
         using var response = await client.GetAsync("/health");
 
         Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
         Assert.Equal("Unhealthy", await response.Content.ReadAsStringAsync());
+    }
+
+    /// <summary>
+    /// Останавливает запуск, если настроенный PostgreSQL недоступен
+    /// </summary>
+    [Fact]
+    public async Task StartupFailsWhenConfiguredPostgresIsUnavailable()
+    {
+        await using var app = factory.WithWebHostBuilder(builder => builder.ConfigureAppConfiguration((_, config) =>
+            config.AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:Postgres"] = "Host=127.0.0.1;Port=1;Timeout=1" })));
+        Assert.ThrowsAny<NpgsqlException>(() =>
+        {
+            using var client = app.CreateClient();
+        });
     }
 
     /// <summary>

@@ -21,12 +21,14 @@
 - `MultipleChoice`: 4 options, 1 correct. 100 points.
 - `TrueFalse`: 100 points, -50 if wrong (quiz total never below 0).
 - `ImageReveal`: blurred image, guess among 4. 150 points, -50 per extra reveal, minimum 50.
+- Сервер записывает каждое дополнительное раскрытие изображения до ответа и начисляет баллы по сохранённому счётчику.
 - Scoring is computed on the server. Correct answers are not sent before the player answers.
  
 ## Five quizzes per topic
 Quick Facts (MultipleChoice), True or False (TrueFalse), Picture Guess (ImageReveal),
 Deep Dive (MultipleChoice, details), Mixed Challenge (all three).
 Each has a pool of 6 questions (2 per difficulty 1-3); one attempt serves 4.
+Попытка выбирает неиспользованный вопрос ближайшей к целевой сложности. При равном расстоянии выбирает более лёгкий вопрос, а при одинаковой сложности следует порядку пула. В попытке сохраняются целевая и фактическая сложности каждого вопроса.
 If a topic lacks images, fail the image stage with a clear message; never invent images.
  
 ## Grounding
@@ -38,6 +40,7 @@ If a topic lacks images, fail the image stage with a clear message; never invent
  
 ## Lifecycle
 Job stages: FetchingSources -> Generating -> Validating -> Saving. Failure keeps the stage and message; retry resumes.
+На тему может существовать только одно незавершённое задание, включая задание с ошибкой. После завершения генерацию можно запустить снова.
 Quiz status: Draft (created) -> Editing (any editor change) -> ReadyForPublication (explicit editor action).
 Editing a ready quiz returns it to Editing. New attempts use the latest content; past attempts keep a snapshot.
  
@@ -54,6 +57,6 @@ Rules are deterministic, bounded, and never change question text or facts.
  
 - Mechanic weights set the mechanic mix of Mixed Challenge in the next generation.
 - Player is an anonymous id stored in the browser.
-- State and an event log (signal, old value, new value, reason) are stored in PostgreSQL.
-- Reset restores initial values and clears the log; quizzes and attempts stay.
- 
+- Состояние и журнал хранятся в PostgreSQL. Событие содержит сигнал, старое и новое значения, причину, время, тип источника (`Attempt`, `Quiz` или `Question`) и его идентификатор.
+- Отключение каждого вопроса меняет вес один раз за период между сбросами. Перевод каждого квиза в готовность меняет веса всех представленных механик один раз за этот же период. Повторные переключения игнорируются даже тогда, когда первый сигнал пришёлся на границу диапазона.
+- Сброс восстанавливает исходные значения, очищает журнал и разрешает снова применить сигналы тех же источников. Квизы и попытки сохраняются.

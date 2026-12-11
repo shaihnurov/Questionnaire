@@ -15,6 +15,7 @@ services:
 
   api:
     build: ./backend
+    restart: on-failure
     environment:
       ConnectionStrings__Postgres: Host=postgres;Database=questionnaire;Username=questionnaire
       PGPASSWORD: ${POSTGRES_PASSWORD:?Задайте POSTGRES_PASSWORD в .env или окружении}

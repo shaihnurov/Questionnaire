@@ -13,6 +13,19 @@ builder.Services.AddDomain().AddApplication().AddPersistence(builder.Configurati
 
 var app = builder.Build();
 
+if (!string.IsNullOrWhiteSpace(app.Configuration.GetConnectionString("Postgres")))
+{
+    try
+    {
+        await app.Services.MigrateDatabaseAsync(app.Lifetime.ApplicationStopping);
+    }
+    catch (Exception exception)
+    {
+        app.Logger.LogCritical(exception, "Не удалось применить миграции PostgreSQL");
+        throw;
+    }
+}
+
 app.UseSerilogRequestLogging();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
