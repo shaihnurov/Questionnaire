@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/QuizFactory.Api/QuizFactory.Api.csproj" />
+    <Project Path="src/QuizFactory.Application/QuizFactory.Application.csproj" />
+    <Project Path="src/QuizFactory.Domain/QuizFactory.Domain.csproj" />
+    <Project Path="src/QuizFactory.Infrastructure/QuizFactory.Infrastructure.csproj" />
+    <Project Path="src/QuizFactory.Persistence/QuizFactory.Persistence.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/QuizFactory.IntegrationTests/QuizFactory.IntegrationTests.csproj" />
+    <Project Path="tests/QuizFactory.UnitTests/QuizFactory.UnitTests.csproj" />
+  </Folder>
+</Solution>
