@@ -11,18 +11,19 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace QuizFactory.IntegrationTests;
 
-/// <summary>Проверяет подключение HTTP-инфраструктуры.</summary>
+/// <summary>
+/// Проверяет подключение HTTP-инфраструктуры
+/// </summary>
 public class ApiScaffoldTests(WebApplicationFactory<Program> factory) : IClassFixture<WebApplicationFactory<Program>>
 {
-    /// <summary>Возвращает 503, когда PostgreSQL недоступен.</summary>
+    /// <summary>
+    /// Возвращает 503, когда PostgreSQL недоступен
+    /// </summary>
     [Fact]
     public async Task HealthReportsUnavailablePostgres()
     {
         await using var app = factory.WithWebHostBuilder(builder => builder.ConfigureAppConfiguration((_, config) =>
-            config.AddInMemoryCollection(new Dictionary<string, string?>
-            {
-                ["ConnectionStrings:Postgres"] = "Host=127.0.0.1;Port=1;Timeout=1"
-            })));
+            config.AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:Postgres"] = "Host=127.0.0.1;Port=1;Timeout=1" })));
         using var client = app.CreateClient();
         using var response = await client.GetAsync("/health");
 
@@ -30,7 +31,9 @@ public class ApiScaffoldTests(WebApplicationFactory<Program> factory) : IClassFi
         Assert.Equal("Unhealthy", await response.Content.ReadAsStringAsync());
     }
 
-    /// <summary>Публикует документ OpenAPI.</summary>
+    /// <summary>
+    /// Публикует документ OpenAPI
+    /// </summary>
     [Fact]
     public async Task OpenApiDocumentIsAvailable()
     {
@@ -40,15 +43,16 @@ public class ApiScaffoldTests(WebApplicationFactory<Program> factory) : IClassFi
         Assert.True(document.TryGetProperty("openapi", out _));
     }
 
-    /// <summary>Возвращает ProblemDetails со стабильным кодом ошибки.</summary>
+    /// <summary>
+    /// Возвращает ProblemDetails со стабильным кодом ошибки
+    /// </summary>
     [Theory]
     [InlineData("/missing", HttpStatusCode.NotFound, "not_found")]
     [InlineData("/test-errors/validation", HttpStatusCode.BadRequest, "validation_failed")]
     [InlineData("/test-errors/unexpected", HttpStatusCode.InternalServerError, "internal_error")]
     public async Task ErrorsUseProblemDetails(string path, HttpStatusCode status, string code)
     {
-        await using var app = factory.WithWebHostBuilder(builder => builder
-            .UseEnvironment("Production")
+        await using var app = factory.WithWebHostBuilder(builder => builder.UseEnvironment("Production")
             .ConfigureServices(services => services.AddControllers().AddApplicationPart(typeof(TestErrorsController).Assembly)));
         using var client = app.CreateClient();
         using var response = await client.GetAsync(path);
@@ -64,17 +68,22 @@ public class ApiScaffoldTests(WebApplicationFactory<Program> factory) : IClassFi
     }
 }
 
-/// <summary>Создаёт исключения для проверки обработки HTTP-ошибок.</summary>
+/// <summary>
+/// Создаёт исключения для проверки обработки HTTP-ошибок
+/// </summary>
 [ApiController]
 [Route("test-errors")]
 public class TestErrorsController : ControllerBase
 {
-    /// <summary>Имитирует ошибку прикладной валидации.</summary>
+    /// <summary>
+    /// Имитирует ошибку прикладной валидации
+    /// </summary>
     [HttpGet("validation")]
-    public IActionResult Validation() => throw new ValidationException(
-        [new ValidationFailure("Title", "Обязательное поле.")]);
+    public IActionResult Validation() => throw new ValidationException([new ValidationFailure("Title", "Обязательное поле.")]);
 
-    /// <summary>Имитирует непредвиденное исключение.</summary>
+    /// <summary>
+    /// Имитирует непредвиденное исключение
+    /// </summary>
     [HttpGet("unexpected")]
     public IActionResult Unexpected() => throw new InvalidOperationException("Ошибка для теста.");
 }

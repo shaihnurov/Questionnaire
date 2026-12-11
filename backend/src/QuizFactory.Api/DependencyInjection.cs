@@ -1,9 +1,13 @@
 namespace QuizFactory.Api;
 
-/// <summary>Регистрация HTTP-слоя.</summary>
+/// <summary>
+/// Регистрация HTTP-слоя
+/// </summary>
 internal static class DependencyInjection
 {
-    /// <summary>Подключает контроллеры, OpenAPI и единый формат ошибок.</summary>
+    /// <summary>
+    /// Подключает контроллеры, OpenAPI и единый формат ошибок
+    /// </summary>
     public static IServiceCollection AddApi(this IServiceCollection services)
     {
         services.AddControllers();

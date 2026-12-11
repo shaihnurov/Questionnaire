@@ -5,10 +5,14 @@ using QuizFactory.Application;
 
 namespace QuizFactory.UnitTests;
 
-/// <summary>Проверяет валидацию при отправке запроса через MediatR.</summary>
+/// <summary>
+/// Проверяет валидацию при отправке запроса через MediatR
+/// </summary>
 public class ValidationBehaviorTests
 {
-    /// <summary>Передаёт корректный запрос обработчику.</summary>
+    /// <summary>
+    /// Передаёт корректный запрос обработчику
+    /// </summary>
     [Fact]
     public async Task ValidRequestReachesHandler()
     {
@@ -21,7 +25,9 @@ public class ValidationBehaviorTests
         Assert.Equal("Тема", result);
     }
 
-    /// <summary>Возвращает ошибки поля, не вызывая обработчик.</summary>
+    /// <summary>
+    /// Возвращает ошибки поля, не вызывая обработчик
+    /// </summary>
     [Fact]
     public async Task InvalidRequestStopsBeforeHandler()
     {
@@ -35,32 +41,42 @@ public class ValidationBehaviorTests
         Assert.False(scope.ServiceProvider.GetRequiredService<TestHandler>().WasCalled);
     }
 
-    /// <summary>Регистрирует обработчик и валидатор для тестового запроса.</summary>
-    private static ServiceProvider CreateServices() => new ServiceCollection()
-        .AddApplication()
-        .AddScoped<TestHandler>()
-        .AddScoped<IRequestHandler<TestRequest, string>>(services => services.GetRequiredService<TestHandler>())
-        .AddScoped<IValidator<TestRequest>, TestValidator>()
-        .BuildServiceProvider(validateScopes: true);
+    /// <summary>
+    /// Регистрирует обработчик и валидатор для тестового запроса
+    /// </summary>
+    private static ServiceProvider CreateServices() => new ServiceCollection().AddApplication().AddScoped<TestHandler>().AddScoped<IRequestHandler<TestRequest, string>>(services =>
+        services.GetRequiredService<TestHandler>()).AddScoped<IValidator<TestRequest>, TestValidator>().BuildServiceProvider(validateScopes: true);
 
-    /// <summary>Запрос с обязательным заголовком.</summary>
+    /// <summary>
+    /// Запрос с обязательным заголовком
+    /// </summary>
     /// <param name="Title">Заголовок запроса.</param>
     private sealed record TestRequest(string Title) : IRequest<string>;
 
-    /// <summary>Проверяет наличие заголовка.</summary>
+    /// <summary>
+    /// Проверяет наличие заголовка
+    /// </summary>
     private sealed class TestValidator : AbstractValidator<TestRequest>
     {
-        /// <summary>Запрещает пустой заголовок.</summary>
+        /// <summary>
+        /// Запрещает пустой заголовок
+        /// </summary>
         public TestValidator() => RuleFor(request => request.Title).NotEmpty();
     }
 
-    /// <summary>Запоминает факт вызова и возвращает заголовок.</summary>
+    /// <summary>
+    /// Запоминает факт вызова и возвращает заголовок
+    /// </summary>
     private sealed class TestHandler : IRequestHandler<TestRequest, string>
     {
-        /// <summary>Показывает, дошёл ли запрос до обработчика.</summary>
+        /// <summary>
+        /// Показывает, дошёл ли запрос до обработчика
+        /// </summary>
         public bool WasCalled { get; private set; }
 
-        /// <summary>Возвращает заголовок прошедшего проверку запроса.</summary>
+        /// <summary>
+        /// Возвращает заголовок прошедшего проверку запроса
+        /// </summary>
         public Task<string> Handle(TestRequest request, CancellationToken cancellationToken)
         {
             WasCalled = true;

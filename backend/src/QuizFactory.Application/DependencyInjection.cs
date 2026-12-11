@@ -4,10 +4,14 @@ using QuizFactory.Application.Behaviors;
 
 namespace QuizFactory.Application;
 
-/// <summary>Регистрация прикладного слоя.</summary>
+/// <summary>
+/// Регистрация прикладного слоя
+/// </summary>
 public static class DependencyInjection
 {
-    /// <summary>Подключает MediatR, валидаторы и поведение валидации.</summary>
+    /// <summary>
+    /// Подключает MediatR, валидаторы и поведение валидации
+    /// </summary>
     public static IServiceCollection AddApplication(this IServiceCollection services)
     {
         var assembly = typeof(DependencyInjection).Assembly;

@@ -28,6 +28,24 @@ Tests: `backend/tests/QuizFactory.UnitTests`, `QuizFactory.IntegrationTests`.
 - Brief XML `<summary>` on all public/private members and property.
 - IDs: `Guid` for aggregates.
 
+## Code style
+
+- Всегда оформляйте XML-комментарии `<summary>` в несколько строк. Не ставьте точку в конце текста.
+
+  ```csharp
+  /// <summary>
+  /// Точка входа API для интеграционных тестов
+  /// </summary>
+  ```
+
+- Пишите сигнатуры методов и вызовы в одну строку, если строка целиком укладывается в 180 символов. Не раскладывайте списки параметров или аргументов по одному элементу на строку.
+- Если оператор не укладывается в лимит, переносите его на минимальное число строк.
+
+  ```csharp
+  await Results.ValidationProblem(errors, title: "Request validation failed",
+      extensions: new Dictionary<string, object?> { ["code"] = "validation_failed" }).ExecuteAsync(httpContext);
+  ```
+
 ## Infrastructure decisions
 - Generation runs in a `BackgroundService`; the job and its stage are stored in PostgreSQL, so retry works
   and unfinished jobs are recovered on restart. The client polls job status.
