@@ -59,6 +59,7 @@ public sealed class GenerationJob : AggregateRoot
     {
         RequireStage(GenerationStage.FetchingSources);
         ArgumentNullException.ThrowIfNull(source);
+
         if (source.TopicId != TopicId)
             throw new ArgumentException("Снимок относится к другой теме.", nameof(source));
         if (source.Images.IsEmpty)
@@ -88,6 +89,7 @@ public sealed class GenerationJob : AggregateRoot
     public void Complete(IEnumerable<Quiz> quizzes)
     {
         RequireStage(GenerationStage.Saving);
+
         ArgumentNullException.ThrowIfNull(quizzes);
         var batch = quizzes.ToArray();
         if (batch.Length != Enum.GetValues<QuizKind>().Length || batch.Select(quiz => quiz.Kind).Distinct().Count() != batch.Length ||

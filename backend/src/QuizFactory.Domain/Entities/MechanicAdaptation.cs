@@ -23,7 +23,7 @@ public sealed class MechanicAdaptation : AggregateRoot
     public decimal MultipleChoiceWeight { get; private set; } = 1m;
 
     /// <summary>
-    /// Вес вопроса «верно или неверно»
+    /// Вес вопроса "верно или неверно"
     /// </summary>
     public decimal TrueFalseWeight { get; private set; } = 1m;
 
@@ -49,13 +49,13 @@ public sealed class MechanicAdaptation : AggregateRoot
     {
         ArgumentNullException.ThrowIfNull(quiz);
         var question = quiz.FindQuestion(questionId);
+
         if (question.IsEnabled)
             throw new InvalidOperationException("Сигнал требует отключённого вопроса.");
         if (WasApplied(AdaptationSourceType.Question, questionId))
             return;
 
-        ApplyWeight(question.Content.Mechanic, -0.1m, AdaptationSignal.QuestionDisabled, AdaptationSourceType.Question, questionId,
-            "Редактор отключил вопрос.", occurredAt);
+        ApplyWeight(question.Content.Mechanic, -0.1m, AdaptationSignal.QuestionDisabled, AdaptationSourceType.Question, questionId, "Редактор отключил вопрос.", occurredAt);
         Touch();
     }
 

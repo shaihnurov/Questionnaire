@@ -37,7 +37,7 @@ public sealed class Attempt : AggregateRoot
     /// <summary>
     /// Выданные вопросы и их ответы
     /// </summary>
-    public IReadOnlyCollection<ServedQuestion> Served => _served.OrderBy(question => question.Position).ToArray();
+    public IReadOnlyCollection<ServedQuestion> Served => [.. _served.OrderBy(question => question.Position)];
 
     /// <summary>
     /// Текущая целевая сложность
@@ -66,6 +66,7 @@ public sealed class Attempt : AggregateRoot
     {
         ArgumentNullException.ThrowIfNull(quiz);
         ArgumentNullException.ThrowIfNull(source);
+
         if (playerId == Guid.Empty)
             throw new ArgumentException("Требуется идентификатор игрока.", nameof(playerId));
         if (startingDifficulty is < 1 or > 3)
@@ -96,9 +97,12 @@ public sealed class Attempt : AggregateRoot
 
         var question = Pool.Where(item => !_served.Any(served => served.QuestionId == item.QuestionId))
             .OrderBy(item => Math.Abs(item.Difficulty - TargetDifficulty)).ThenBy(item => item.Difficulty).First();
+
         var served = new ServedQuestion(_served.Count + 1, question, TargetDifficulty);
+
         _served.Add(served);
         Touch();
+
         return served;
     }
 
@@ -122,6 +126,7 @@ public sealed class Attempt : AggregateRoot
     {
         var served = GetPendingQuestion(questionId);
         var question = GetSnapshot(questionId);
+
         if (optionIndex < 0 || optionIndex >= question.Options.Length)
             throw new ArgumentOutOfRangeException(nameof(optionIndex));
 
@@ -137,6 +142,7 @@ public sealed class Attempt : AggregateRoot
         served.Answer(optionIndex, points);
         Score = Math.Max(0, _served.Sum(item => item.Points));
         TargetDifficulty = Math.Clamp(TargetDifficulty + (correct ? 1 : -1), 1, 3);
+
         Touch();
         return points;
     }
@@ -148,6 +154,7 @@ public sealed class Attempt : AggregateRoot
     {
         if (!IsCompleted)
             throw new InvalidOperationException("Попытка ещё не завершена.");
+
         return _served.Sum(question => GetSnapshot(question.QuestionId).Mechanic == Mechanic.ImageReveal ? 150 : 100);
     }
 
