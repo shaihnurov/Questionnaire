@@ -36,7 +36,7 @@ Tests: `backend/tests/QuizFactory.UnitTests`, `QuizFactory.IntegrationTests`.
 - Errors are RFC 7807 ProblemDetails with a stable `code`; generation errors also carry `stage`.
 - Async all the way with `CancellationToken`.
 - File-scoped namespaces, primary constructors where they fit, nullable enabled, warnings as errors.
-- Brief XML `<summary>` on all public/private members and property.
+- Provide a brief description in XML format (`<summary>`) for all public/non-public class members and properties. If a member is inherited from an interface and already has an XML comment, use `<inheritdoc/>` in the implementing class to avoid duplicating comments.
 - IDs: `Guid` for aggregates.
 
 ## Code style

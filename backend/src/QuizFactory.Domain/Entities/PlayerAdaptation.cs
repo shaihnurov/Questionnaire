@@ -45,14 +45,17 @@ public sealed class PlayerAdaptation : AggregateRoot
         ArgumentNullException.ThrowIfNull(attempt);
         if (attempt.PlayerId != Id)
             throw new ArgumentException("Попытка принадлежит другому игроку.", nameof(attempt));
+
         var fraction = (decimal)attempt.Score / attempt.GetMaximumScore();
+
         if (fraction is > 0.4m and < 0.8m || _events.Any(item => item.AttemptId == attempt.Id))
             return;
 
         var highScore = fraction >= 0.8m;
         var next = Math.Clamp(StartingDifficulty + (highScore ? 1 : -1), 1, 3);
-        _events.Add(new AdaptationEvent(highScore ? AdaptationSignal.HighScore : AdaptationSignal.LowScore, attempt.Id,
-            StartingDifficulty, next, highScore ? "Результат попытки не ниже 80%." : "Результат попытки не выше 40%.", occurredAt));
+        _events.Add(new AdaptationEvent(highScore ? AdaptationSignal.HighScore : AdaptationSignal.LowScore, attempt.Id, StartingDifficulty, 
+            next, highScore ? "Результат попытки не ниже 80%." : "Результат попытки не выше 40%.", occurredAt));
+
         StartingDifficulty = next;
         Touch();
     }

@@ -36,7 +36,7 @@ public sealed class Quiz : AggregateRoot
     /// <summary>
     /// Пул вопросов в порядке выдачи при прочих равных условиях
     /// </summary>
-    public IReadOnlyCollection<Question> Questions => _questions.OrderBy(question => question.Position).ToArray();
+    public IReadOnlyCollection<Question> Questions => [.. _questions.OrderBy(question => question.Position)];
 
     /// <summary>
     /// Восстанавливает викторину из базы
@@ -70,7 +70,7 @@ public sealed class Quiz : AggregateRoot
             throw new ArgumentException("Вопрос должен ссылаться на исходный снимок викторины.", nameof(source));
 
         var question = FindQuestion(questionId);
-        ValidatePool(source, Kind, _questions.Select(item => item == question ? content : item.Content).ToArray());
+        ValidatePool(source, Kind, [.. _questions.Select(item => item == question ? content : item.Content)]);
         if (question.Content with { Options = content.Options } == content && question.Content.Options.SequenceEqual(content.Options))
             return;
 

@@ -32,7 +32,8 @@ internal sealed class GenerationJobRepository(QuizFactoryDbContext db) : IGenera
     /// <summary>
     /// Выбирает ожидающие и выполняемые задания
     /// </summary>
-    private IQueryable<GenerationJob> ActiveJobs() => db.Set<GenerationJob>().Where(job => job.State == GenerationState.Pending || job.State == GenerationState.Running);
+    private IQueryable<GenerationJob> ActiveJobs() => 
+        db.Set<GenerationJob>().Where(job => job.State == GenerationState.Pending || job.State == GenerationState.Running);
 
     /// <summary>
     /// Добавляет задание в контекст

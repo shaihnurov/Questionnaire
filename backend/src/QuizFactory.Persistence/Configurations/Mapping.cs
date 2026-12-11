@@ -39,7 +39,6 @@ internal static class Mapping
     public static void JsonArray<T>(PropertyBuilder<ImmutableArray<T>> property)
     {
         Json(property);
-        property.Metadata.SetValueComparer(new ValueComparer<ImmutableArray<T>>(
-            (left, right) => left.Equals(right), value => value.GetHashCode(), value => value));
+        property.Metadata.SetValueComparer(new ValueComparer<ImmutableArray<T>>((left, right) => left.Equals(right), value => value.GetHashCode(), value => value));
     }
 }
