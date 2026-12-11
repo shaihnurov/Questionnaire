@@ -144,6 +144,8 @@ public sealed class Quiz : AggregateRoot
         };
         if (mechanics.Length != allowed.Length || mechanics.Except(allowed).Any())
             throw new ArgumentException("Механики вопросов не соответствуют типу викторины.", nameof(pool));
+        if (kind == QuizKind.MixedChallenge && pool.GroupBy(question => question.Mechanic).Any(group => group.Count() != 2))
+            throw new ArgumentException("Для Mixed Challenge нужны два вопроса каждой механики.", nameof(pool));
     }
 
     /// <summary>

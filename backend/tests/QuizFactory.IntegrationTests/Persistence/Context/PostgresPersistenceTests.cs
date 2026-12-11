@@ -87,12 +87,16 @@ public sealed class PostgresPersistenceTests(PostgresFixture fixture) : IClassFi
     /// <summary>
     /// Проверяет частичный индекс и атомарное завершение задания с квизами
     /// </summary>
-    [Fact]
-    public async Task AllowsOnlyOneUnfinishedJobPerTopic()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task AllowsOnlyOneActiveJobPerTopic(bool isRunning)
     {
         var (topic, source) = DomainFixture.CreateTopic();
         var job = new GenerationJob(topic.Id);
-        job.Fail("Временная ошибка");
+        if (isRunning)
+            job.Start();
+
         await using (var setup = fixture.Services.CreateAsyncScope())
         {
             setup.ServiceProvider.GetRequiredService<ITopicRepository>().Add(topic);
@@ -107,19 +111,40 @@ public sealed class PostgresPersistenceTests(PostgresFixture fixture) : IClassFi
             Assert.Equal(PostgresErrorCodes.UniqueViolation, Assert.IsType<PostgresException>(exception.InnerException).SqlState);
         }
 
+        var failed = new GenerationJob(topic.Id);
+        failed.Start();
+        failed.Fail("Временная ошибка");
+        await using (var saveFailure = fixture.Services.CreateAsyncScope())
+        {
+            var services = saveFailure.ServiceProvider;
+            services.GetRequiredService<IGenerationJobRepository>().Add(failed);
+            await services.GetRequiredService<IUnitOfWork>().SaveChangesAsync(default);
+        }
+
+        await using (var retry = fixture.Services.CreateAsyncScope())
+        {
+            var services = retry.ServiceProvider;
+            var storedFailure = Assert.IsType<GenerationJob>(await services.GetRequiredService<IGenerationJobRepository>().GetAsync(failed.Id, default));
+            Assert.Equal(GenerationState.Failed, storedFailure.State);
+            Assert.Equal("Временная ошибка", storedFailure.Error);
+            storedFailure.Retry();
+            var exception = await Assert.ThrowsAsync<DbUpdateException>(() => services.GetRequiredService<IUnitOfWork>().SaveChangesAsync(default));
+            Assert.Equal(PostgresErrorCodes.UniqueViolation, Assert.IsType<PostgresException>(exception.InnerException).SqlState);
+        }
+
         await using (var complete = fixture.Services.CreateAsyncScope())
         {
             var services = complete.ServiceProvider;
-            var stored = await services.GetRequiredService<IGenerationJobRepository>().GetUnfinishedAsync(topic.Id, default);
+            var stored = await services.GetRequiredService<IGenerationJobRepository>().GetActiveAsync(topic.Id, default);
             Assert.NotNull(stored);
             Assert.Equal(job.Id, stored.Id);
-            Assert.Equal("Временная ошибка", stored.Error);
-            stored.Retry();
+            if (!isRunning)
+                stored.Start();
             stored.SourcesFetched(source);
-            stored.Generated("черновые данные");
-            stored.Validated("проверенные данные");
+            stored.Generated();
+            stored.Validated();
             var quizzes = Enum.GetValues<QuizKind>().Select(kind => DomainFixture.CreateQuiz(source, kind)).ToArray();
-            stored.Complete(quizzes);
+            stored.Complete(source, quizzes);
             var repository = services.GetRequiredService<IQuizRepository>();
             foreach (var quiz in quizzes)
                 repository.Add(quiz);
@@ -128,7 +153,7 @@ public sealed class PostgresPersistenceTests(PostgresFixture fixture) : IClassFi
 
         await using var next = fixture.Services.CreateAsyncScope();
         var jobs = next.ServiceProvider.GetRequiredService<IGenerationJobRepository>();
-        Assert.Null(await jobs.GetUnfinishedAsync(topic.Id, default));
+        Assert.Null(await jobs.GetActiveAsync(topic.Id, default));
         Assert.Equal(5, (await next.ServiceProvider.GetRequiredService<IQuizRepository>().GetByTopicAsync(topic.Id, default)).Count);
         jobs.Add(new GenerationJob(topic.Id));
         await next.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync(default);
@@ -144,8 +169,11 @@ public sealed class PostgresPersistenceTests(PostgresFixture fixture) : IClassFi
         var quiz = DomainFixture.CreateQuiz(source, QuizKind.PictureGuess);
         quiz.MarkReady();
         var attempt = new Attempt(Guid.NewGuid(), quiz, source);
-        var adaptation = new MechanicAdaptation();
-        adaptation.ApplyQuizReady(quiz, DomainFixture.Now);
+        var finishedAttempt = new Attempt(attempt.PlayerId, quiz, source);
+        for (var index = 0; index < Attempt.QuestionLimit; index++)
+            finishedAttempt.Answer(finishedAttempt.ServeNext().QuestionId, 0);
+        var adaptation = new PlayerAdaptation(attempt.PlayerId);
+        adaptation.ApplyAttempt(finishedAttempt, DomainFixture.Now);
 
         await using (var setup = fixture.Services.CreateAsyncScope())
         {
@@ -153,7 +181,8 @@ public sealed class PostgresPersistenceTests(PostgresFixture fixture) : IClassFi
             services.GetRequiredService<ITopicRepository>().Add(topic);
             services.GetRequiredService<IQuizRepository>().Add(quiz);
             services.GetRequiredService<IAttemptRepository>().Add(attempt);
-            services.GetRequiredService<IMechanicAdaptationRepository>().Add(adaptation);
+            services.GetRequiredService<IAttemptRepository>().Add(finishedAttempt);
+            services.GetRequiredService<IPlayerAdaptationRepository>().Add(adaptation);
             await services.GetRequiredService<IUnitOfWork>().SaveChangesAsync(default);
         }
 
@@ -166,12 +195,11 @@ public sealed class PostgresPersistenceTests(PostgresFixture fixture) : IClassFi
             storedAttempt.RevealImage(served.QuestionId);
             storedAttempt.RevealImage(served.QuestionId);
 
-            var storedAdaptation = await services.GetRequiredService<IMechanicAdaptationRepository>().GetAsync(adaptation.Id, default);
+            var storedAdaptation = await services.GetRequiredService<IPlayerAdaptationRepository>().GetAsync(adaptation.Id, default);
             Assert.NotNull(storedAdaptation);
             var entry = Assert.Single(storedAdaptation.Events);
-            Assert.Equal(quiz.Id, entry.SourceId);
-            Assert.Equal(AdaptationSourceType.Quiz, entry.SourceType);
-            Assert.Equal(1.1m, storedAdaptation.ImageRevealWeight);
+            Assert.Equal(finishedAttempt.Id, entry.AttemptId);
+            Assert.Equal(3, storedAdaptation.StartingDifficulty);
             storedAdaptation.Reset();
             await services.GetRequiredService<IUnitOfWork>().SaveChangesAsync(default);
         }
@@ -188,11 +216,11 @@ public sealed class PostgresPersistenceTests(PostgresFixture fixture) : IClassFi
         Assert.Equal(2, question.RevealCount);
         Assert.Equal(50, loaded.Answer(question.QuestionId, 0));
 
-        var reset = await verify.ServiceProvider.GetRequiredService<IMechanicAdaptationRepository>().GetAsync(adaptation.Id, default);
+        var reset = await verify.ServiceProvider.GetRequiredService<IPlayerAdaptationRepository>().GetAsync(adaptation.Id, default);
         Assert.NotNull(reset);
         Assert.Equal(adaptation.Version + 1, reset.Version);
         Assert.Empty(reset.Events);
-        Assert.Equal(1m, reset.ImageRevealWeight);
+        Assert.Equal(2, reset.StartingDifficulty);
     }
 
     /// <summary>

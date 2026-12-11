@@ -13,14 +13,14 @@ public interface IGenerationJobRepository
     Task<GenerationJob?> GetAsync(Guid id, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Загружает незавершённое задание темы, включая задание с ошибкой
+    /// Загружает активное задание темы
     /// </summary>
-    Task<GenerationJob?> GetUnfinishedAsync(Guid topicId, CancellationToken cancellationToken);
+    Task<GenerationJob?> GetActiveAsync(Guid topicId, CancellationToken cancellationToken);
 
     /// <summary>
-    /// Загружает незавершённые задания для восстановления после запуска
+    /// Загружает активные задания для восстановления после запуска
     /// </summary>
-    Task<IReadOnlyList<GenerationJob>> ListUnfinishedAsync(CancellationToken cancellationToken);
+    Task<IReadOnlyList<GenerationJob>> ListActiveAsync(CancellationToken cancellationToken);
 
     /// <summary>
     /// Добавляет задание в текущую единицу работы

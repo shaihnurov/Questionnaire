@@ -18,14 +18,9 @@ public sealed class AdaptationEvent
     public AdaptationSignal Signal { get; private set; }
 
     /// <summary>
-    /// Тип источника сигнала
+    /// Идентификатор попытки
     /// </summary>
-    public AdaptationSourceType SourceType { get; private set; }
-
-    /// <summary>
-    /// Идентификатор источника сигнала
-    /// </summary>
-    public Guid SourceId { get; private set; }
+    public Guid AttemptId { get; private set; }
 
     /// <summary>
     /// Значение до сигнала
@@ -48,11 +43,6 @@ public sealed class AdaptationEvent
     public DateTimeOffset OccurredAt { get; private set; }
 
     /// <summary>
-    /// Механика для сигнала веса
-    /// </summary>
-    public Mechanic? Mechanic { get; private set; }
-
-    /// <summary>
     /// Восстанавливает событие из базы
     /// </summary>
     private AdaptationEvent() { }
@@ -60,16 +50,14 @@ public sealed class AdaptationEvent
     /// <summary>
     /// Фиксирует результат применения сигнала
     /// </summary>
-    internal AdaptationEvent(AdaptationSignal signal, AdaptationSourceType sourceType, Guid sourceId, decimal oldValue, decimal newValue,
-        string reason, DateTimeOffset occurredAt, Mechanic? mechanic = null)
+    internal AdaptationEvent(AdaptationSignal signal, Guid attemptId, decimal oldValue, decimal newValue,
+        string reason, DateTimeOffset occurredAt)
     {
         Signal = signal;
-        SourceType = sourceType;
-        SourceId = sourceId;
+        AttemptId = attemptId;
         OldValue = oldValue;
         NewValue = newValue;
         Reason = reason;
         OccurredAt = occurredAt.ToUniversalTime();
-        Mechanic = mechanic;
     }
 }

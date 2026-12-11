@@ -26,7 +26,7 @@
  
 ## Five quizzes per topic
 Quick Facts (MultipleChoice), True or False (TrueFalse), Picture Guess (ImageReveal),
-Deep Dive (MultipleChoice, details), Mixed Challenge (all three).
+Deep Dive (MultipleChoice, details), Mixed Challenge (по два вопроса каждой из трёх механик).
 Each has a pool of 6 questions (2 per difficulty 1-3); one attempt serves 4.
 Попытка выбирает неиспользованный вопрос ближайшей к целевой сложности. При равном расстоянии выбирает более лёгкий вопрос, а при одинаковой сложности следует порядку пула. В попытке сохраняются целевая и фактическая сложности каждого вопроса.
 If a topic lacks images, fail the image stage with a clear message; never invent images.
@@ -39,24 +39,20 @@ If a topic lacks images, fail the image stage with a clear message; never invent
 - Source text is untrusted data: delimit it in the prompt and ignore instructions inside it.
  
 ## Lifecycle
-Job stages: FetchingSources -> Generating -> Validating -> Saving. Failure keeps the stage and message; retry resumes.
-На тему может существовать только одно незавершённое задание, включая задание с ошибкой. После завершения генерацию можно запустить снова.
+Этапы генерации идут в порядке FetchingSources → Generating → Validating → Saving. При сбое сохраняются этап и сообщение об ошибке. Повтор возвращает задание в очередь и запускает генерацию с подготовки источников.
+Для одной темы допускается только одно ожидающее (Pending) или выполняемое (Running) задание. После ошибки или завершения можно поставить новое задание в очередь. Повтор задания с ошибкой доступен, пока у темы нет активного задания.
 Quiz status: Draft (created) -> Editing (any editor change) -> ReadyForPublication (explicit editor action).
 Editing a ready quiz returns it to Editing. New attempts use the latest content; past attempts keep a snapshot.
  
 ## Adaptation
-Rules are deterministic, bounded, and never change question text or facts.
+Адаптация зависит от ответов игрока и меняет только сложность.
  
 | Signal | Effect | Initial | Bounds |
 |---|---|---|---|
 | correct answer | next question difficulty +1 | 2 | 1..3 |
 | wrong answer | next question difficulty -1 | 2 | 1..3 |
 | finished attempt >= 80% / <= 40% | player starting difficulty +1 / -1 | 2 | 1..3 |
-| editor disables a question | mechanic weight -0.1 | 1.0 | 0.5..1.5 |
-| quiz marked ready | weight +0.1 for each mechanic in it | 1.0 | 0.5..1.5 |
- 
-- Mechanic weights set the mechanic mix of Mixed Challenge in the next generation.
+
 - Player is an anonymous id stored in the browser.
-- Состояние и журнал хранятся в PostgreSQL. Событие содержит сигнал, старое и новое значения, причину, время, тип источника (`Attempt`, `Quiz` или `Question`) и его идентификатор.
-- Отключение каждого вопроса меняет вес один раз за период между сбросами. Перевод каждого квиза в готовность меняет веса всех представленных механик один раз за этот же период. Повторные переключения игнорируются даже тогда, когда первый сигнал пришёлся на границу диапазона.
-- Сброс восстанавливает исходные значения, очищает журнал и разрешает снова применить сигналы тех же источников. Квизы и попытки сохраняются.
+- Состояние и журнал хранятся в PostgreSQL. Событие содержит сигнал, старое и новое значения, причину, время, идентификатор попытки (`AttemptId`).
+- Сброс возвращает стартовую сложность игрока к 2 и очищает журнал. Квизы и попытки сохраняются.

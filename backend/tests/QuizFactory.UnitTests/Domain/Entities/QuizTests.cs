@@ -85,4 +85,16 @@ public sealed class QuizTests
         pool[0] = pool[0] with { ImageId = Guid.NewGuid() };
         Assert.Throws<ArgumentException>(() => new Quiz(source, QuizKind.PictureGuess, pool));
     }
+    /// <summary>
+    /// Проверяет, что наличие всех механик не заменяет равное распределение
+    /// </summary>
+    [Fact]
+    public void MixedChallengeRejectsUnevenMechanicCounts()
+    {
+        var (_, source) = DomainFixture.CreateTopic();
+        var pool = DomainFixture.Pool(source, QuizKind.MixedChallenge);
+        pool[1] = pool[0] with { Text = pool[1].Text };
+
+        Assert.Throws<ArgumentException>(() => new Quiz(source, QuizKind.MixedChallenge, pool));
+    }
 }

@@ -10,32 +10,37 @@ namespace QuizFactory.UnitTests.Domain.Entities;
 public sealed class GenerationJobTests
 {
     /// <summary>
-    /// Проверяет порядок этапов, ошибку и повтор с контрольной точки
+    /// Проверяет порядок этапов, ошибку и повтор с первого этапа
     /// </summary>
     [Fact]
-    public void GenerationResumesFromFailedStage()
+    public void GenerationRestartsFromFirstStage()
     {
         var (topic, source) = DomainFixture.CreateTopic();
         var job = new GenerationJob(topic.Id);
-        Assert.Throws<InvalidOperationException>(() => job.Validated("преждевременная проверка"));
+        Assert.Throws<InvalidOperationException>(job.Validated);
 
+        job.Start();
         job.SourcesFetched(source);
         Assert.Equal(GenerationStage.Generating, job.Stage);
-        job.Generated("результат генерации");
+        job.Generated();
         job.Fail("Ошибка проверки");
         Assert.Equal(GenerationStage.Validating, job.Stage);
-        Assert.Equal("результат генерации", job.Checkpoint);
+        Assert.Equal(GenerationState.Failed, job.State);
         Assert.Equal("Ошибка проверки", job.Error);
-        Assert.Throws<InvalidOperationException>(() => job.Validated("результат проверки"));
+        Assert.Throws<InvalidOperationException>(job.Validated);
 
         job.Retry();
         Assert.Null(job.Error);
-        Assert.Equal(GenerationStage.Validating, job.Stage);
-        job.Validated("результат проверки");
+        Assert.Equal(GenerationStage.FetchingSources, job.Stage);
+        Assert.Equal(GenerationState.Pending, job.State);
+        job.Start();
+        job.SourcesFetched(source);
+        job.Generated();
+        job.Validated();
         var quizzes = Enum.GetValues<QuizKind>().Select(kind => DomainFixture.CreateQuiz(source, kind)).ToArray();
-        Assert.Throws<ArgumentException>(() => job.Complete(quizzes[..4]));
-        job.Complete(quizzes);
-        Assert.True(job.IsCompleted);
+        Assert.Throws<ArgumentException>(() => job.Complete(source, quizzes[..4]));
+        job.Complete(source, quizzes);
+        Assert.Equal(GenerationState.Completed, job.State);
         Assert.Throws<InvalidOperationException>(job.Retry);
     }
 
@@ -47,10 +52,11 @@ public sealed class GenerationJobTests
     {
         var (topic, source) = DomainFixture.CreateTopic(withImage: false);
         var job = new GenerationJob(topic.Id);
+        job.Start();
         job.SourcesFetched(source);
 
         Assert.Equal(GenerationStage.FetchingSources, job.Stage);
         Assert.Contains("нет изображений", job.Error);
-        Assert.False(job.IsCompleted);
+        Assert.Equal(GenerationState.Failed, job.State);
     }
 }

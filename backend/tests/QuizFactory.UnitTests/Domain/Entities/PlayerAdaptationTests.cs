@@ -41,8 +41,7 @@ public sealed class PlayerAdaptationTests
         var entry = Assert.Single(adaptation.Events);
         Assert.Equal(level, adaptation.StartingDifficulty);
         Assert.Equal(signal, entry.Signal);
-        Assert.Equal(attempt.Id, entry.SourceId);
-        Assert.Equal(AdaptationSourceType.Attempt, entry.SourceType);
+        Assert.Equal(attempt.Id, entry.AttemptId);
         adaptation.Reset();
         Assert.Equal(2, adaptation.StartingDifficulty);
         Assert.Empty(adaptation.Events);

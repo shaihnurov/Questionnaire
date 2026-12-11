@@ -42,18 +42,4 @@ internal static class Mapping
         property.Metadata.SetValueComparer(new ValueComparer<ImmutableArray<T>>(
             (left, right) => left.Equals(right), value => value.GetHashCode(), value => value));
     }
-
-    /// <summary>
-    /// Настраивает отдельную таблицу журнала для одного состояния
-    /// </summary>
-    public static void Events<T>(OwnedNavigationBuilder<T, AdaptationEvent> events, string table) where T : AggregateRoot
-    {
-        events.ToTable(table);
-        events.WithOwner().HasForeignKey("StateId");
-        events.HasKey("StateId", nameof(AdaptationEvent.Id));
-        events.Property(item => item.Id).ValueGeneratedNever();
-        events.Property(item => item.OldValue).HasPrecision(3, 1);
-        events.Property(item => item.NewValue).HasPrecision(3, 1);
-        events.HasIndex("StateId", nameof(AdaptationEvent.SourceType), nameof(AdaptationEvent.SourceId));
-    }
 }

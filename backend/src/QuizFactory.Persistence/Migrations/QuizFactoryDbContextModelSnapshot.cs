@@ -61,19 +61,13 @@ namespace QuizFactory.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
-                    b.Property<string>("Checkpoint")
-                        .HasColumnType("text");
-
                     b.Property<string>("Error")
                         .HasColumnType("text");
 
-                    b.Property<bool>("IsCompleted")
-                        .HasColumnType("boolean");
-
-                    b.Property<Guid?>("SourceSnapshotId")
-                        .HasColumnType("uuid");
-
                     b.Property<int>("Stage")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("State")
                         .HasColumnType("integer");
 
                     b.Property<Guid>("TopicId")
@@ -87,37 +81,9 @@ namespace QuizFactory.Persistence.Migrations
 
                     b.HasIndex("TopicId")
                         .IsUnique()
-                        .HasFilter("\"IsCompleted\" = FALSE");
-
-                    b.HasIndex("TopicId", "SourceSnapshotId");
+                        .HasFilter("\"State\" IN (0, 1)");
 
                     b.ToTable("GenerationJobs", (string)null);
-                });
-
-            modelBuilder.Entity("QuizFactory.Domain.Entities.MechanicAdaptation", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .HasColumnType("uuid");
-
-                    b.Property<decimal>("ImageRevealWeight")
-                        .HasPrecision(3, 1)
-                        .HasColumnType("numeric(3,1)");
-
-                    b.Property<decimal>("MultipleChoiceWeight")
-                        .HasPrecision(3, 1)
-                        .HasColumnType("numeric(3,1)");
-
-                    b.Property<decimal>("TrueFalseWeight")
-                        .HasPrecision(3, 1)
-                        .HasColumnType("numeric(3,1)");
-
-                    b.Property<long>("Version")
-                        .IsConcurrencyToken()
-                        .HasColumnType("bigint");
-
-                    b.HasKey("Id");
-
-                    b.ToTable("MechanicAdaptations", (string)null);
                 });
 
             modelBuilder.Entity("QuizFactory.Domain.Entities.PlayerAdaptation", b =>
@@ -276,61 +242,6 @@ namespace QuizFactory.Persistence.Migrations
                         .HasForeignKey("TopicId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
-
-                    b.HasOne("QuizFactory.Domain.Entities.SourceSnapshot", null)
-                        .WithMany()
-                        .HasForeignKey("TopicId", "SourceSnapshotId")
-                        .OnDelete(DeleteBehavior.Restrict);
-                });
-
-            modelBuilder.Entity("QuizFactory.Domain.Entities.MechanicAdaptation", b =>
-                {
-                    b.OwnsMany("QuizFactory.Domain.Entities.AdaptationEvent", "Events", b1 =>
-                        {
-                            b1.Property<Guid>("StateId")
-                                .HasColumnType("uuid");
-
-                            b1.Property<Guid>("Id")
-                                .HasColumnType("uuid");
-
-                            b1.Property<int?>("Mechanic")
-                                .HasColumnType("integer");
-
-                            b1.Property<decimal>("NewValue")
-                                .HasPrecision(3, 1)
-                                .HasColumnType("numeric(3,1)");
-
-                            b1.Property<DateTimeOffset>("OccurredAt")
-                                .HasColumnType("timestamp with time zone");
-
-                            b1.Property<decimal>("OldValue")
-                                .HasPrecision(3, 1)
-                                .HasColumnType("numeric(3,1)");
-
-                            b1.Property<string>("Reason")
-                                .IsRequired()
-                                .HasColumnType("text");
-
-                            b1.Property<int>("Signal")
-                                .HasColumnType("integer");
-
-                            b1.Property<Guid>("SourceId")
-                                .HasColumnType("uuid");
-
-                            b1.Property<int>("SourceType")
-                                .HasColumnType("integer");
-
-                            b1.HasKey("StateId", "Id");
-
-                            b1.HasIndex("StateId", "SourceType", "SourceId");
-
-                            b1.ToTable("MechanicAdaptationEvents", (string)null);
-
-                            b1.WithOwner()
-                                .HasForeignKey("StateId");
-                        });
-
-                    b.Navigation("Events");
                 });
 
             modelBuilder.Entity("QuizFactory.Domain.Entities.PlayerAdaptation", b =>
@@ -343,8 +254,8 @@ namespace QuizFactory.Persistence.Migrations
                             b1.Property<Guid>("Id")
                                 .HasColumnType("uuid");
 
-                            b1.Property<int?>("Mechanic")
-                                .HasColumnType("integer");
+                            b1.Property<Guid>("AttemptId")
+                                .HasColumnType("uuid");
 
                             b1.Property<decimal>("NewValue")
                                 .HasPrecision(3, 1)
@@ -364,17 +275,19 @@ namespace QuizFactory.Persistence.Migrations
                             b1.Property<int>("Signal")
                                 .HasColumnType("integer");
 
-                            b1.Property<Guid>("SourceId")
-                                .HasColumnType("uuid");
-
-                            b1.Property<int>("SourceType")
-                                .HasColumnType("integer");
-
                             b1.HasKey("StateId", "Id");
 
-                            b1.HasIndex("StateId", "SourceType", "SourceId");
+                            b1.HasIndex("AttemptId");
+
+                            b1.HasIndex("StateId", "AttemptId");
 
                             b1.ToTable("PlayerAdaptationEvents", (string)null);
+
+                            b1.HasOne("QuizFactory.Domain.Entities.Attempt", null)
+                                .WithMany()
+                                .HasForeignKey("AttemptId")
+                                .OnDelete(DeleteBehavior.Restrict)
+                                .IsRequired();
 
                             b1.WithOwner()
                                 .HasForeignKey("StateId");

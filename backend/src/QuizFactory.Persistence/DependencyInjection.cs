@@ -24,7 +24,6 @@ public static class DependencyInjection
         services.AddScoped<IGenerationJobRepository, GenerationJobRepository>();
         services.AddScoped<IAttemptRepository, AttemptRepository>();
         services.AddScoped<IPlayerAdaptationRepository, PlayerAdaptationRepository>();
-        services.AddScoped<IMechanicAdaptationRepository, MechanicAdaptationRepository>();
         services.AddScoped<IUnitOfWork>(provider => provider.GetRequiredService<QuizFactoryDbContext>());
         services.AddHealthChecks().AddDbContextCheck<QuizFactoryDbContext>("postgres");
         return services;

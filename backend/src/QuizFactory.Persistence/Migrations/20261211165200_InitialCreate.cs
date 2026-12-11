@@ -12,21 +12,6 @@ namespace QuizFactory.Persistence.Migrations
         protected override void Up(MigrationBuilder migrationBuilder)
         {
             migrationBuilder.CreateTable(
-                name: "MechanicAdaptations",
-                columns: table => new
-                {
-                    Id = table.Column<Guid>(type: "uuid", nullable: false),
-                    MultipleChoiceWeight = table.Column<decimal>(type: "numeric(3,1)", precision: 3, scale: 1, nullable: false),
-                    TrueFalseWeight = table.Column<decimal>(type: "numeric(3,1)", precision: 3, scale: 1, nullable: false),
-                    ImageRevealWeight = table.Column<decimal>(type: "numeric(3,1)", precision: 3, scale: 1, nullable: false),
-                    Version = table.Column<long>(type: "bigint", nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_MechanicAdaptations", x => x.Id);
-                });
-
-            migrationBuilder.CreateTable(
                 name: "PlayerAdaptations",
                 columns: table => new
                 {
@@ -56,55 +41,25 @@ namespace QuizFactory.Persistence.Migrations
                 });
 
             migrationBuilder.CreateTable(
-                name: "MechanicAdaptationEvents",
+                name: "GenerationJobs",
                 columns: table => new
                 {
                     Id = table.Column<Guid>(type: "uuid", nullable: false),
-                    StateId = table.Column<Guid>(type: "uuid", nullable: false),
-                    Signal = table.Column<int>(type: "integer", nullable: false),
-                    SourceType = table.Column<int>(type: "integer", nullable: false),
-                    SourceId = table.Column<Guid>(type: "uuid", nullable: false),
-                    OldValue = table.Column<decimal>(type: "numeric(3,1)", precision: 3, scale: 1, nullable: false),
-                    NewValue = table.Column<decimal>(type: "numeric(3,1)", precision: 3, scale: 1, nullable: false),
-                    Reason = table.Column<string>(type: "text", nullable: false),
-                    OccurredAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
-                    Mechanic = table.Column<int>(type: "integer", nullable: true)
+                    TopicId = table.Column<Guid>(type: "uuid", nullable: false),
+                    Stage = table.Column<int>(type: "integer", nullable: false),
+                    Error = table.Column<string>(type: "text", nullable: true),
+                    State = table.Column<int>(type: "integer", nullable: false),
+                    Version = table.Column<long>(type: "bigint", nullable: false)
                 },
                 constraints: table =>
                 {
-                    table.PrimaryKey("PK_MechanicAdaptationEvents", x => new { x.StateId, x.Id });
+                    table.PrimaryKey("PK_GenerationJobs", x => x.Id);
                     table.ForeignKey(
-                        name: "FK_MechanicAdaptationEvents_MechanicAdaptations_StateId",
-                        column: x => x.StateId,
-                        principalTable: "MechanicAdaptations",
+                        name: "FK_GenerationJobs_Topics_TopicId",
+                        column: x => x.TopicId,
+                        principalTable: "Topics",
                         principalColumn: "Id",
-                        onDelete: ReferentialAction.Cascade);
-                });
-
-            migrationBuilder.CreateTable(
-                name: "PlayerAdaptationEvents",
-                columns: table => new
-                {
-                    Id = table.Column<Guid>(type: "uuid", nullable: false),
-                    StateId = table.Column<Guid>(type: "uuid", nullable: false),
-                    Signal = table.Column<int>(type: "integer", nullable: false),
-                    SourceType = table.Column<int>(type: "integer", nullable: false),
-                    SourceId = table.Column<Guid>(type: "uuid", nullable: false),
-                    OldValue = table.Column<decimal>(type: "numeric(3,1)", precision: 3, scale: 1, nullable: false),
-                    NewValue = table.Column<decimal>(type: "numeric(3,1)", precision: 3, scale: 1, nullable: false),
-                    Reason = table.Column<string>(type: "text", nullable: false),
-                    OccurredAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false),
-                    Mechanic = table.Column<int>(type: "integer", nullable: true)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_PlayerAdaptationEvents", x => new { x.StateId, x.Id });
-                    table.ForeignKey(
-                        name: "FK_PlayerAdaptationEvents_PlayerAdaptations_StateId",
-                        column: x => x.StateId,
-                        principalTable: "PlayerAdaptations",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Cascade);
+                        onDelete: ReferentialAction.Restrict);
                 });
 
             migrationBuilder.CreateTable(
@@ -127,36 +82,6 @@ namespace QuizFactory.Persistence.Migrations
                         principalTable: "Topics",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Cascade);
-                });
-
-            migrationBuilder.CreateTable(
-                name: "GenerationJobs",
-                columns: table => new
-                {
-                    Id = table.Column<Guid>(type: "uuid", nullable: false),
-                    TopicId = table.Column<Guid>(type: "uuid", nullable: false),
-                    Stage = table.Column<int>(type: "integer", nullable: false),
-                    Error = table.Column<string>(type: "text", nullable: true),
-                    SourceSnapshotId = table.Column<Guid>(type: "uuid", nullable: true),
-                    Checkpoint = table.Column<string>(type: "text", nullable: true),
-                    IsCompleted = table.Column<bool>(type: "boolean", nullable: false),
-                    Version = table.Column<long>(type: "bigint", nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_GenerationJobs", x => x.Id);
-                    table.ForeignKey(
-                        name: "FK_GenerationJobs_SourceSnapshots_TopicId_SourceSnapshotId",
-                        columns: x => new { x.TopicId, x.SourceSnapshotId },
-                        principalTable: "SourceSnapshots",
-                        principalColumns: new[] { "TopicId", "Id" },
-                        onDelete: ReferentialAction.Restrict);
-                    table.ForeignKey(
-                        name: "FK_GenerationJobs_Topics_TopicId",
-                        column: x => x.TopicId,
-                        principalTable: "Topics",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
                 });
 
             migrationBuilder.CreateTable(
@@ -226,6 +151,36 @@ namespace QuizFactory.Persistence.Migrations
                 });
 
             migrationBuilder.CreateTable(
+                name: "PlayerAdaptationEvents",
+                columns: table => new
+                {
+                    Id = table.Column<Guid>(type: "uuid", nullable: false),
+                    StateId = table.Column<Guid>(type: "uuid", nullable: false),
+                    Signal = table.Column<int>(type: "integer", nullable: false),
+                    AttemptId = table.Column<Guid>(type: "uuid", nullable: false),
+                    OldValue = table.Column<decimal>(type: "numeric(3,1)", precision: 3, scale: 1, nullable: false),
+                    NewValue = table.Column<decimal>(type: "numeric(3,1)", precision: 3, scale: 1, nullable: false),
+                    Reason = table.Column<string>(type: "text", nullable: false),
+                    OccurredAt = table.Column<DateTimeOffset>(type: "timestamp with time zone", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_PlayerAdaptationEvents", x => new { x.StateId, x.Id });
+                    table.ForeignKey(
+                        name: "FK_PlayerAdaptationEvents_Attempts_AttemptId",
+                        column: x => x.AttemptId,
+                        principalTable: "Attempts",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Restrict);
+                    table.ForeignKey(
+                        name: "FK_PlayerAdaptationEvents_PlayerAdaptations_StateId",
+                        column: x => x.StateId,
+                        principalTable: "PlayerAdaptations",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
+                });
+
+            migrationBuilder.CreateTable(
                 name: "ServedQuestions",
                 columns: table => new
                 {
@@ -264,22 +219,17 @@ namespace QuizFactory.Persistence.Migrations
                 table: "GenerationJobs",
                 column: "TopicId",
                 unique: true,
-                filter: "\"IsCompleted\" = FALSE");
+                filter: "\"State\" IN (0, 1)");
 
             migrationBuilder.CreateIndex(
-                name: "IX_GenerationJobs_TopicId_SourceSnapshotId",
-                table: "GenerationJobs",
-                columns: new[] { "TopicId", "SourceSnapshotId" });
-
-            migrationBuilder.CreateIndex(
-                name: "IX_MechanicAdaptationEvents_StateId_SourceType_SourceId",
-                table: "MechanicAdaptationEvents",
-                columns: new[] { "StateId", "SourceType", "SourceId" });
-
-            migrationBuilder.CreateIndex(
-                name: "IX_PlayerAdaptationEvents_StateId_SourceType_SourceId",
+                name: "IX_PlayerAdaptationEvents_AttemptId",
                 table: "PlayerAdaptationEvents",
-                columns: new[] { "StateId", "SourceType", "SourceId" });
+                column: "AttemptId");
+
+            migrationBuilder.CreateIndex(
+                name: "IX_PlayerAdaptationEvents_StateId_AttemptId",
+                table: "PlayerAdaptationEvents",
+                columns: new[] { "StateId", "AttemptId" });
 
             migrationBuilder.CreateIndex(
                 name: "IX_Questions_QuizId_Position",
@@ -306,9 +256,6 @@ namespace QuizFactory.Persistence.Migrations
                 name: "GenerationJobs");
 
             migrationBuilder.DropTable(
-                name: "MechanicAdaptationEvents");
-
-            migrationBuilder.DropTable(
                 name: "PlayerAdaptationEvents");
 
             migrationBuilder.DropTable(
@@ -316,9 +263,6 @@ namespace QuizFactory.Persistence.Migrations
 
             migrationBuilder.DropTable(
                 name: "ServedQuestions");
-
-            migrationBuilder.DropTable(
-                name: "MechanicAdaptations");
 
             migrationBuilder.DropTable(
                 name: "PlayerAdaptations");

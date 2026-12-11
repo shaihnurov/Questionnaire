@@ -23,19 +23,9 @@ public sealed class GenerationJob : AggregateRoot
     public string? Error { get; private set; }
 
     /// <summary>
-    /// Идентификатор подготовленного снимка источника
+    /// Состояние выполнения задания
     /// </summary>
-    public Guid? SourceSnapshotId { get; private set; }
-
-    /// <summary>
-    /// Сохранённый результат предыдущего этапа
-    /// </summary>
-    public string? Checkpoint { get; private set; }
-
-    /// <summary>
-    /// Признак успешного завершения
-    /// </summary>
-    public bool IsCompleted { get; private set; }
+    public GenerationState State { get; private set; }
 
     /// <summary>
     /// Восстанавливает задание из базы
@@ -53,7 +43,19 @@ public sealed class GenerationJob : AggregateRoot
     }
 
     /// <summary>
-    /// Фиксирует снимок темы или ошибку подготовки изображений
+    /// Начинает генерацию с подготовки источников
+    /// </summary>
+    public void Start()
+    {
+        if (State != GenerationState.Pending)
+            throw new InvalidOperationException("Запуск доступен только для ожидающего задания.");
+
+        State = GenerationState.Running;
+        Touch();
+    }
+
+    /// <summary>
+    /// Проверяет снимок темы и наличие изображений
     /// </summary>
     public void SourcesFetched(SourceSnapshot source)
     {
@@ -68,69 +70,69 @@ public sealed class GenerationJob : AggregateRoot
             return;
         }
 
-        SourceSnapshotId = source.Id;
-        Stage = GenerationStage.Generating;
-        Touch();
+        Advance(GenerationStage.FetchingSources, GenerationStage.Generating);
     }
 
     /// <summary>
-    /// Сохраняет результат генерации и переводит задание на проверку
+    /// Переводит задание на проверку
     /// </summary>
-    public void Generated(string checkpoint) => Advance(GenerationStage.Generating, GenerationStage.Validating, checkpoint);
+    public void Generated() => Advance(GenerationStage.Generating, GenerationStage.Validating);
 
     /// <summary>
-    /// Сохраняет проверенный результат перед записью викторин
+    /// Переводит задание на запись викторин
     /// </summary>
-    public void Validated(string checkpoint) => Advance(GenerationStage.Validating, GenerationStage.Saving, checkpoint);
+    public void Validated() => Advance(GenerationStage.Validating, GenerationStage.Saving);
 
     /// <summary>
     /// Завершает задание после проверки полного набора викторин
     /// </summary>
-    public void Complete(IEnumerable<Quiz> quizzes)
+    public void Complete(SourceSnapshot source, IEnumerable<Quiz> quizzes)
     {
         RequireStage(GenerationStage.Saving);
 
+        ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(quizzes);
         var batch = quizzes.ToArray();
         if (batch.Length != Enum.GetValues<QuizKind>().Length || batch.Select(quiz => quiz.Kind).Distinct().Count() != batch.Length ||
-            batch.Any(quiz => quiz.TopicId != TopicId || quiz.SourceSnapshotId != SourceSnapshotId || quiz.Status != QuizStatus.Draft))
+            batch.Any(quiz => quiz.TopicId != TopicId || quiz.SourceSnapshotId != source.Id || quiz.Status != QuizStatus.Draft))
             throw new ArgumentException("Требуется полный набор черновиков разных типов из снимка задания.", nameof(quizzes));
 
-        IsCompleted = true;
+        State = GenerationState.Completed;
         Touch();
     }
 
     /// <summary>
-    /// Записывает ошибку, сохраняя этап и контрольную точку
+    /// Записывает ошибку на текущем этапе
     /// </summary>
     public void Fail(string message)
     {
         RequireStage(Stage);
         ArgumentException.ThrowIfNullOrWhiteSpace(message);
         Error = message;
+        State = GenerationState.Failed;
         Touch();
     }
 
     /// <summary>
-    /// Снимает ошибку для повторного выполнения текущего этапа
+    /// Возвращает задание в очередь с первого этапа
     /// </summary>
     public void Retry()
     {
-        if (IsCompleted || Error is null)
+        if (State != GenerationState.Failed)
             throw new InvalidOperationException("Повтор доступен только для задания с ошибкой.");
 
         Error = null;
+        Stage = GenerationStage.FetchingSources;
+        State = GenerationState.Pending;
         Touch();
     }
 
     /// <summary>
-    /// Проверяет этап и сохраняет контрольную точку
+    /// Проверяет текущий этап и переходит к следующему
     /// </summary>
-    private void Advance(GenerationStage expected, GenerationStage next, string checkpoint)
+    private void Advance(GenerationStage expected, GenerationStage next)
     {
         RequireStage(expected);
-        ArgumentException.ThrowIfNullOrWhiteSpace(checkpoint);
-        Checkpoint = checkpoint;
         Stage = next;
         Touch();
     }
@@ -140,7 +142,7 @@ public sealed class GenerationJob : AggregateRoot
     /// </summary>
     private void RequireStage(GenerationStage expected)
     {
-        if (IsCompleted || Error is not null || Stage != expected)
+        if (State != GenerationState.Running || Stage != expected)
             throw new InvalidOperationException("Действие недоступно на текущем этапе задания.");
     }
 }

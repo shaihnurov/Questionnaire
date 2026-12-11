@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using QuizFactory.Application.Common.Interfaces.Repositories;
 using QuizFactory.Domain.Entities;
+using QuizFactory.Domain.Enums;
 using QuizFactory.Persistence.Context;
 
 namespace QuizFactory.Persistence.Repositories;
@@ -17,16 +18,21 @@ internal sealed class GenerationJobRepository(QuizFactoryDbContext db) : IGenera
         db.Set<GenerationJob>().SingleOrDefaultAsync(job => job.Id == id, cancellationToken);
 
     /// <summary>
-    /// Загружает незавершённое задание темы
+    /// Загружает активное задание темы
     /// </summary>
-    public Task<GenerationJob?> GetUnfinishedAsync(Guid topicId, CancellationToken cancellationToken) =>
-        db.Set<GenerationJob>().SingleOrDefaultAsync(job => job.TopicId == topicId && !job.IsCompleted, cancellationToken);
+    public Task<GenerationJob?> GetActiveAsync(Guid topicId, CancellationToken cancellationToken) =>
+        ActiveJobs().SingleOrDefaultAsync(job => job.TopicId == topicId, cancellationToken);
 
     /// <summary>
-    /// Загружает все незавершённые задания
+    /// Загружает все активные задания
     /// </summary>
-    public async Task<IReadOnlyList<GenerationJob>> ListUnfinishedAsync(CancellationToken cancellationToken) =>
-        await db.Set<GenerationJob>().Where(job => !job.IsCompleted).OrderBy(job => job.Id).ToListAsync(cancellationToken);
+    public async Task<IReadOnlyList<GenerationJob>> ListActiveAsync(CancellationToken cancellationToken) =>
+        await ActiveJobs().OrderBy(job => job.Id).ToListAsync(cancellationToken);
+
+    /// <summary>
+    /// Выбирает ожидающие и выполняемые задания
+    /// </summary>
+    private IQueryable<GenerationJob> ActiveJobs() => db.Set<GenerationJob>().Where(job => job.State == GenerationState.Pending || job.State == GenerationState.Running);
 
     /// <summary>
     /// Добавляет задание в контекст
