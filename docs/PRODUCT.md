@@ -6,6 +6,8 @@
 - Popularity = daily views; show rank and the view history trend as "why trending".
 - Filter out main page and service pages.
 - Source materials: article text split into numbered fragments, plus images with URL, author, license, file page.
+- Сохраняются только изображения с подтверждённой свободной лицензией или статусом public domain и полной атрибуцией.
+  Несвободные файлы (например, киноафиши, размещённые по fair use), файлы с неизвестной лицензией и без указания автора пропускаются.
 - Store a snapshot (URL, retrieved date) so facts stay verifiable.
 - Topic source is an interface. If the network is unavailable, show the error with Retry; the demo topic stays usable.
  

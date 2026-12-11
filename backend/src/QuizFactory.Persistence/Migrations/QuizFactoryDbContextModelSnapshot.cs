@@ -167,8 +167,20 @@ namespace QuizFactory.Persistence.Migrations
                     b.Property<bool>("IsDemo")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("IsTrending")
+                        .HasColumnType("boolean");
+
                     b.Property<int>("Rank")
                         .HasColumnType("integer");
+
+                    b.Property<DateOnly?>("RankingDay")
+                        .HasColumnType("date");
+
+                    b.Property<string>("SourceUrl")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Summary")
+                        .HasColumnType("text");
 
                     b.Property<string>("Title")
                         .IsRequired()
@@ -182,7 +194,13 @@ namespace QuizFactory.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("jsonb");
 
+                    b.Property<long?>("WikipediaPageId")
+                        .HasColumnType("bigint");
+
                     b.HasKey("Id");
+
+                    b.HasIndex("WikipediaPageId")
+                        .IsUnique();
 
                     b.ToTable("Topics", (string)null);
                 });

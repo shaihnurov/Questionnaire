@@ -16,6 +16,7 @@
   <ItemGroup>
     <Compile Include="..\QuizFactory.Tests\Domain\DomainFixture.cs" Link="Domain\DomainFixture.cs" />
     <Using Include="Xunit" />
+    <None Update="Infrastructure\Topics\Fixtures\*.json" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

@@ -1,3 +1,4 @@
+using QuizFactory.Application.Features.Topics;
 using QuizFactory.Domain.Entities;
 
 namespace QuizFactory.Application.Common.Interfaces.Repositories;
@@ -16,4 +17,19 @@ public interface ITopicRepository
     /// Добавляет тему в текущую единицу работы
     /// </summary>
     void Add(Topic topic);
+
+    /// <summary>
+    /// Возвращает текущий рейтинг и сохранённые демонстрационные темы
+    /// </summary>
+    Task<IReadOnlyList<TopicSummaryDto>> ListAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Атомарно публикует новый рейтинг
+    /// </summary>
+    Task PublishRankingAsync(TopicRanking ranking, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Добавляет первый снимок или возвращает сохранённый конкурентным запросом
+    /// </summary>
+    Task<SourceSnapshot> SaveFirstSnapshotAsync(Topic topic, TopicMaterials materials, CancellationToken cancellationToken);
 }

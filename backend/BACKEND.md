@@ -82,3 +82,5 @@ From the `backend/` directory, run `dotnet run --project src/QuizFactory.Api`. T
 - PostgreSQL integration tests run `postgres:17-alpine` via Testcontainers. `dotnet test` requires access to the Docker Engine.
 - `/openapi/v1.json` publishes the schema for the frontend type generator.
 - `appsettings.example.json` shows the configuration structure. The logging level can be set using the `Serilog__MinimumLevel__Default` variable.
+- Для загрузки тем из Wikipedia задайте `Wikipedia__UserAgent` в окружении API или в `.env` для Compose.
+  Укажите название приложения, версию и актуальный контакт проекта. Список и существующие снимки доступны без этой настройки.

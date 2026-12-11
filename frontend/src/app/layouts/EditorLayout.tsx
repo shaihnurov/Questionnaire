@@ -5,7 +5,7 @@ export function EditorLayout() {
     'rounded-md px-3 py-2 text-sm font-medium hover:bg-default aria-[current=page]:bg-default focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent'
 
   return (
-    <div className="mx-auto grid max-w-5xl gap-4 px-4 py-6 sm:grid-cols-[10rem_1fr]">
+    <div className="mx-auto grid max-w-5xl grid-cols-1 gap-4 px-4 py-6 sm:grid-cols-[10rem_minmax(0,1fr)]">
       <nav
         aria-label="Разделы редактора"
         className="flex flex-wrap gap-1 sm:flex-col"
@@ -17,7 +17,7 @@ export function EditorLayout() {
           Адаптация
         </NavLink>
       </nav>
-      <main>
+      <main className="min-w-0">
         <Outlet />
       </main>
     </div>

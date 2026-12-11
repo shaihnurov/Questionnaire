@@ -15,6 +15,8 @@ internal sealed class TopicConfiguration : IEntityTypeConfiguration<Topic>
     public void Configure(EntityTypeBuilder<Topic> entity)
     {
         Mapping.Aggregate(entity, "Topics");
+        entity.HasIndex(item => item.WikipediaPageId).IsUnique();
+        entity.Property(item => item.SourceUrl).HasConversion<string>();
         Mapping.JsonArray(entity.Property(item => item.ViewHistory));
         entity.HasMany(item => item.Snapshots).WithOne().HasForeignKey(item => item.TopicId);
         entity.Navigation(item => item.Snapshots).HasField("_snapshots").UsePropertyAccessMode(PropertyAccessMode.Field);

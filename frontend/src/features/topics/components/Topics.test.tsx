@@ -1,0 +1,183 @@
+import { fireEvent, render, screen } from '@testing-library/react'
+import { MemoryRouter } from 'react-router'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { AppProviders } from '../../../app/AppProviders'
+import { AppRoutes } from '../../../app/AppRoutes'
+import {
+  getTopic,
+  listTopics,
+  refreshTopics,
+  type TopicDetails,
+  type TopicSummary,
+} from '../api/topics'
+
+vi.mock('../api/topics', () => ({
+  getTopic: vi.fn(),
+  listTopics: vi.fn(),
+  refreshTopics: vi.fn(),
+}))
+
+const topic: TopicSummary = {
+  id: '32bc3fee-7f6a-4a56-989f-f340c0698ea4',
+  title: 'Земля',
+  source: 'Wikipedia',
+  sourceUrl: 'https://en.wikipedia.org/wiki/Earth',
+  isDemo: false,
+  rank: 4,
+  views: 100,
+  summary: 'Описание темы',
+  viewHistory: [
+    { day: '2026-12-08', rank: null, views: 75 },
+    { day: '2026-12-09', rank: 4, views: 100 },
+  ],
+}
+
+const demo: TopicSummary = {
+  ...topic,
+  id: 'aa5b32e2-b586-4e51-94a2-16decae831c4',
+  title: 'Демонстрационная викторина',
+  source: 'Demo',
+  sourceUrl: null,
+  isDemo: true,
+  rank: null,
+  views: null,
+  viewHistory: [],
+}
+
+const details: TopicDetails = {
+  topic,
+  snapshot: {
+    id: '2bb3ce20-4f07-4348-b6e8-bd211ff6eb25',
+    url: 'https://en.wikipedia.org/wiki/Special:PermanentLink/123',
+    retrievedAt: '2026-12-09T12:00:00Z',
+    fragments: [
+      {
+        id: '86640995-60f6-44dc-bc3e-51869d4ec50e',
+        number: 1,
+        text: 'Полный текст статьи',
+      },
+    ],
+    images: [
+      {
+        id: '79c486e0-c64c-45c6-8240-1436ce862d2d',
+        url: 'https://upload.wikimedia.org/picture.jpg',
+        author: 'NASA',
+        license: 'Public domain',
+        filePage: 'https://commons.wikimedia.org/wiki/File:Picture.jpg',
+      },
+    ],
+  },
+}
+
+function renderRoute(id?: string) {
+  const url = id ? `/editor/topics/${id}` : '/editor/topics'
+  return render(
+    <AppProviders>
+      <MemoryRouter initialEntries={[url]}>
+        <AppRoutes />
+      </MemoryRouter>
+    </AppProviders>,
+  )
+}
+
+beforeEach(() => {
+  vi.resetAllMocks()
+})
+
+describe('Рейтинг тем', () => {
+  it('показывает скелетон и пустое состояние', async () => {
+    vi.mocked(listTopics).mockResolvedValue([])
+    renderRoute()
+    expect(screen.getByRole('status', { name: 'Загрузка тем' })).toBeVisible()
+    expect(
+      await screen.findByText('Рейтинг пуст. Нажмите «Обновить».'),
+    ).toBeVisible()
+  })
+
+  it('повторяет загрузку списка после ошибки', async () => {
+    vi.mocked(listTopics)
+      .mockRejectedValueOnce(new Error())
+      .mockResolvedValue([topic])
+    renderRoute()
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('Не удалось загрузить список тем.')
+    fireEvent.click(screen.getByRole('button', { name: 'Повторить' }))
+    expect(await screen.findByRole('link', { name: topic.title })).toBeVisible()
+    expect(
+      screen.getByText('№4 в рейтинге · 100 просмотров за сутки'),
+    ).toBeVisible()
+    expect(screen.getByText(/Просмотров на 25 больше/)).toBeVisible()
+  })
+
+  it('повторяет обновление и оставляет Demo доступным при сбое', async () => {
+    vi.mocked(listTopics).mockResolvedValue([demo])
+    vi.mocked(refreshTopics)
+      .mockRejectedValueOnce(new Error())
+      .mockResolvedValue([topic, demo])
+    renderRoute()
+
+    expect(await screen.findByRole('link', { name: demo.title })).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Обновить' }))
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('Не удалось обновить темы Wikipedia.')
+    expect(screen.getByRole('link', { name: demo.title })).toBeVisible()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Повторить' }))
+    expect(
+      await screen.findByRole('link', { name: topic.title }),
+    ).toHaveAttribute('href', `/editor/topics/${topic.id}`)
+    expect(await screen.findByText('Рейтинг обновлён.')).toBeVisible()
+    expect(refreshTopics).toHaveBeenCalledTimes(2)
+    expect(listTopics).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('Материалы темы', () => {
+  it('показывает загрузку и отсутствие материалов', async () => {
+    vi.mocked(getTopic).mockResolvedValue({ topic: demo, snapshot: null })
+    renderRoute(demo.id)
+    expect(
+      screen.getByRole('status', { name: 'Загрузка материалов' }),
+    ).toBeVisible()
+    expect(
+      await screen.findByText('Материалов по этой теме пока нет.'),
+    ).toBeVisible()
+  })
+
+  it('повторяет загрузку и показывает атрибуцию', async () => {
+    vi.mocked(getTopic)
+      .mockRejectedValueOnce(new Error())
+      .mockResolvedValue(details)
+    renderRoute(topic.id)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Не удалось загрузить материалы темы.',
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Повторить' }))
+    expect(await screen.findByText('Полный текст статьи')).toHaveAttribute(
+      'value',
+      '1',
+    )
+    expect(
+      screen.getByRole('link', { name: 'Открыть источник' }),
+    ).toHaveAttribute('href', details.snapshot?.url)
+    expect(screen.getByText('NASA · Public domain')).toBeVisible()
+    expect(screen.getByRole('link', { name: 'Страница файла' })).toBeVisible()
+    expect(
+      screen.getByRole('button', { name: 'Сгенерировать 5 викторин' }),
+    ).toBeDisabled()
+  })
+
+  it('повторяет загрузку сломанного изображения', async () => {
+    vi.mocked(getTopic).mockResolvedValue(details)
+    renderRoute(topic.id)
+
+    fireEvent.error(await screen.findByRole('img'))
+    expect(screen.getByText('Изображение не загрузилось.')).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Повторить загрузку' }))
+    expect(screen.getByRole('img')).toHaveAttribute(
+      'src',
+      'https://upload.wikimedia.org/picture.jpg?retry=1',
+    )
+  })
+})

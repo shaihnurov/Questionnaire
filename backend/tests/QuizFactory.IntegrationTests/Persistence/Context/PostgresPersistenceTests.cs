@@ -34,7 +34,7 @@ public sealed class PostgresPersistenceTests(PostgresFixture fixture) : IClassFi
         await using var scope = restarted.Services.CreateAsyncScope();
         var services = scope.ServiceProvider;
         var db = services.GetRequiredService<QuizFactoryDbContext>();
-        Assert.Single(await db.Database.GetAppliedMigrationsAsync());
+        Assert.Equal(db.Database.GetMigrations(), await db.Database.GetAppliedMigrationsAsync());
         Assert.False(db.Database.HasPendingModelChanges());
 
         var storedTopic = await services.GetRequiredService<ITopicRepository>().GetAsync(topic.Id, default);

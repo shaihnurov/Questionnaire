@@ -1,4 +1,6 @@
 using QuizFactory.Api.Middleware;
+using QuizFactory.Application.Common.Interfaces;
+using QuizFactory.Infrastructure.Topics;
 
 namespace QuizFactory.Api.Extensions;
 
@@ -12,9 +14,20 @@ internal static class DependencyInjection
     /// </summary>
     public static IServiceCollection AddApi(this IServiceCollection services)
     {
+        services.AddSingleton(TimeProvider.System);
+        services.AddHttpClient<ITopicSource, WikipediaTopicSource>((provider, client) =>
+        {
+            client.BaseAddress = new Uri("https://en.wikipedia.org/");
+            client.Timeout = Timeout.InfiniteTimeSpan;
+            client.DefaultRequestHeaders.Accept.ParseAdd("application/json");
+            var userAgent = provider.GetRequiredService<IConfiguration>()["Wikipedia:UserAgent"];
+            if (!string.IsNullOrWhiteSpace(userAgent))
+                client.DefaultRequestHeaders.UserAgent.TryParseAdd(userAgent);
+        });
         services.AddControllers();
         services.AddOpenApi();
         services.AddExceptionHandler<ValidationExceptionHandler>();
+        services.AddExceptionHandler<TopicSourceExceptionHandler>();
         services.AddProblemDetails(options =>
         {
             options.CustomizeProblemDetails = context =>

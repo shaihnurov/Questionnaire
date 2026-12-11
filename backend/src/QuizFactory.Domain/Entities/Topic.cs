@@ -24,6 +24,31 @@ public sealed class Topic : AggregateRoot
     public bool IsDemo { get; private set; }
 
     /// <summary>
+    /// Идентификатор статьи в английской Wikipedia
+    /// </summary>
+    public long? WikipediaPageId { get; private set; }
+
+    /// <summary>
+    /// Ссылка на статью
+    /// </summary>
+    public Uri? SourceUrl { get; private set; }
+
+    /// <summary>
+    /// Краткое описание из ленты
+    /// </summary>
+    public string? Summary { get; private set; }
+
+    /// <summary>
+    /// День последнего попадания в рейтинг
+    /// </summary>
+    public DateOnly? RankingDay { get; private set; }
+
+    /// <summary>
+    /// Тема входит в опубликованный рейтинг
+    /// </summary>
+    public bool IsTrending { get; private set; }
+
+    /// <summary>
     /// Текущее место в рейтинге
     /// </summary>
     public int Rank { get; private set; }
@@ -67,7 +92,48 @@ public sealed class Topic : AggregateRoot
             return;
 
         ViewHistory = [.. ViewHistory.Where(item => item.Day != day).Append(observation).OrderBy(item => item.Day)];
-        Rank = ViewHistory[^1].Rank;
+        Rank = ViewHistory.Last(item => item.Rank.HasValue).Rank!.Value;
+        Touch();
+    }
+
+    /// <summary>
+    /// Обновляет позицию и статистику статьи из ленты
+    /// </summary>
+    public void PublishRanking(DateOnly day, RankedTopic article)
+    {
+        var historical = ViewHistory.ToDictionary(item => item.Day);
+        foreach (var observation in article.History.Where(item => item.Day < day))
+        {
+            historical.TryGetValue(observation.Day, out var existing);
+            historical[observation.Day] = observation with { Rank = existing?.Rank };
+        }
+
+        historical[day] = new DailyViews(day, article.Rank, article.Views);
+        var history = historical.Values.OrderBy(item => item.Day).ToArray();
+        if (IsTrending && RankingDay == day && Title == article.Title && SourceUrl == article.Url &&
+            Summary == article.Summary && ViewHistory.SequenceEqual(history))
+            return;
+
+        WikipediaPageId = article.PageId;
+        SourceUrl = article.Url;
+        Summary = article.Summary;
+        Title = article.Title;
+        Rank = article.Rank;
+        RankingDay = day;
+        IsTrending = true;
+        ViewHistory = [.. history];
+        Touch();
+    }
+
+    /// <summary>
+    /// Убирает тему из текущего рейтинга, сохраняя наблюдения и материалы
+    /// </summary>
+    public void LeaveRanking()
+    {
+        if (!IsTrending)
+            return;
+
+        IsTrending = false;
         Touch();
     }
 

@@ -1,5 +1,7 @@
 import { Navigate, Route, Routes } from 'react-router'
 import { PlaceholderPage } from '../pages/PlaceholderPage'
+import { TopicDetailsPage } from '../pages/TopicDetailsPage'
+import { TopicsPage } from '../pages/TopicsPage'
 import { AppLayout } from './layouts/AppLayout'
 import { EditorLayout } from './layouts/EditorLayout'
 import { PlayLayout } from './layouts/PlayLayout'
@@ -11,11 +13,8 @@ export function AppRoutes() {
         <Route index element={<Navigate to="/editor/topics" replace />} />
         <Route path="editor" element={<EditorLayout />}>
           <Route index element={<Navigate to="topics" replace />} />
-          <Route path="topics" element={<PlaceholderPage title="Темы" />} />
-          <Route
-            path="topics/:id"
-            element={<PlaceholderPage title="Материалы по теме" />}
-          />
+          <Route path="topics" element={<TopicsPage />} />
+          <Route path="topics/:id" element={<TopicDetailsPage />} />
           <Route
             path="quizzes/:id"
             element={<PlaceholderPage title="Редактирование викторины" />}
