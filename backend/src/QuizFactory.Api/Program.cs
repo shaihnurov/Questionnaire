@@ -20,9 +20,5 @@ app.UseStatusCodePages();
 app.MapControllers();
 app.MapOpenApi();
 app.MapHealthChecks("/health");
-app.Run();
 
-/// <summary>
-/// Точка входа API для интеграционных тестов
-/// </summary>
-public partial class Program;
+await app.RunAsync();
