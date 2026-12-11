@@ -15,6 +15,17 @@ Do not use FluentAssertions 8+.
 
 Tests: `backend/tests/QuizFactory.UnitTests`, `QuizFactory.IntegrationTests`.
 
+## File structure
+
+- Один тип верхнего уровня на файл. Имя файла совпадает с именем типа.
+- Пространства имён соответствуют каталогам относительно корня проекта.
+- Domain использует `Entities/`, `Enums/`, `ValueObjects/`, `Exceptions/` и `Services/`. Создавайте только нужные каталоги.
+- Application хранит интерфейсы в `Common/Interfaces/`, а интерфейсы репозиториев в `Common/Interfaces/Repositories/`. Поведения конвейера находятся в `Common/Behaviors/`. Команды и запросы группируются по сценариям в `Features/<Feature>/Commands/<UseCase>/` или `Features/<Feature>/Queries/<UseCase>/`. Команда или запрос, обработчик и валидатор размещаются в отдельных файлах.
+- Persistence хранит контекст в `Context/`, конфигурации в `Configurations/`, репозитории в `Repositories/`, миграции в `Migrations/`. Для каждой отдельно регистрируемой сущности предусмотрен свой класс конфигурации. Настройки зависимых типов находятся в конфигурациях их владельцев.
+- Infrastructure и Api группируют файлы по назначению. В Api используются `Controllers/`, `Middleware/` и `Extensions/`.
+- Тесты повторяют структуру кода, который проверяют.
+- Сборка проверяет соответствие пространств имён каталогам по правилу IDE0130. Сгенерированные миграции освобождены от правил стиля.
+
 ## Rules
 - Controllers only map the request, call `ISender`, and map the result. No logic.
 - One use case = one Command or Query with its handler and validator, grouped by feature folder.

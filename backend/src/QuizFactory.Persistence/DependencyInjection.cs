@@ -1,7 +1,10 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using QuizFactory.Application;
+using QuizFactory.Application.Common.Interfaces;
+using QuizFactory.Application.Common.Interfaces.Repositories;
+using QuizFactory.Persistence.Context;
+using QuizFactory.Persistence.Repositories;
 
 namespace QuizFactory.Persistence;
 

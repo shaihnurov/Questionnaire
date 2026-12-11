@@ -4,7 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Storage.ValueConversion;
 using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
-using QuizFactory.Persistence;
+using QuizFactory.Persistence.Context;
 
 #nullable disable
 
@@ -22,7 +22,7 @@ namespace QuizFactory.Persistence.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
-            modelBuilder.Entity("QuizFactory.Domain.Attempt", b =>
+            modelBuilder.Entity("QuizFactory.Domain.Entities.Attempt", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
@@ -56,7 +56,7 @@ namespace QuizFactory.Persistence.Migrations
                     b.ToTable("Attempts", (string)null);
                 });
 
-            modelBuilder.Entity("QuizFactory.Domain.GenerationJob", b =>
+            modelBuilder.Entity("QuizFactory.Domain.Entities.GenerationJob", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
@@ -94,7 +94,7 @@ namespace QuizFactory.Persistence.Migrations
                     b.ToTable("GenerationJobs", (string)null);
                 });
 
-            modelBuilder.Entity("QuizFactory.Domain.MechanicAdaptation", b =>
+            modelBuilder.Entity("QuizFactory.Domain.Entities.MechanicAdaptation", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
@@ -120,7 +120,7 @@ namespace QuizFactory.Persistence.Migrations
                     b.ToTable("MechanicAdaptations", (string)null);
                 });
 
-            modelBuilder.Entity("QuizFactory.Domain.PlayerAdaptation", b =>
+            modelBuilder.Entity("QuizFactory.Domain.Entities.PlayerAdaptation", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
@@ -137,7 +137,7 @@ namespace QuizFactory.Persistence.Migrations
                     b.ToTable("PlayerAdaptations", (string)null);
                 });
 
-            modelBuilder.Entity("QuizFactory.Domain.Quiz", b =>
+            modelBuilder.Entity("QuizFactory.Domain.Entities.Quiz", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
@@ -165,7 +165,7 @@ namespace QuizFactory.Persistence.Migrations
                     b.ToTable("Quizzes", (string)null);
                 });
 
-            modelBuilder.Entity("QuizFactory.Domain.SourceSnapshot", b =>
+            modelBuilder.Entity("QuizFactory.Domain.Entities.SourceSnapshot", b =>
                 {
                     b.Property<Guid>("TopicId")
                         .HasColumnType("uuid");
@@ -193,7 +193,7 @@ namespace QuizFactory.Persistence.Migrations
                     b.ToTable("SourceSnapshots", (string)null);
                 });
 
-            modelBuilder.Entity("QuizFactory.Domain.Topic", b =>
+            modelBuilder.Entity("QuizFactory.Domain.Entities.Topic", b =>
                 {
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
@@ -221,15 +221,15 @@ namespace QuizFactory.Persistence.Migrations
                     b.ToTable("Topics", (string)null);
                 });
 
-            modelBuilder.Entity("QuizFactory.Domain.Attempt", b =>
+            modelBuilder.Entity("QuizFactory.Domain.Entities.Attempt", b =>
                 {
-                    b.HasOne("QuizFactory.Domain.Quiz", null)
+                    b.HasOne("QuizFactory.Domain.Entities.Quiz", null)
                         .WithMany()
                         .HasForeignKey("QuizId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.OwnsMany("QuizFactory.Domain.ServedQuestion", "Served", b1 =>
+                    b.OwnsMany("QuizFactory.Domain.Entities.ServedQuestion", "Served", b1 =>
                         {
                             b1.Property<Guid>("AttemptId")
                                 .HasColumnType("uuid");
@@ -269,23 +269,23 @@ namespace QuizFactory.Persistence.Migrations
                     b.Navigation("Served");
                 });
 
-            modelBuilder.Entity("QuizFactory.Domain.GenerationJob", b =>
+            modelBuilder.Entity("QuizFactory.Domain.Entities.GenerationJob", b =>
                 {
-                    b.HasOne("QuizFactory.Domain.Topic", null)
+                    b.HasOne("QuizFactory.Domain.Entities.Topic", null)
                         .WithMany()
                         .HasForeignKey("TopicId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("QuizFactory.Domain.SourceSnapshot", null)
+                    b.HasOne("QuizFactory.Domain.Entities.SourceSnapshot", null)
                         .WithMany()
                         .HasForeignKey("TopicId", "SourceSnapshotId")
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
-            modelBuilder.Entity("QuizFactory.Domain.MechanicAdaptation", b =>
+            modelBuilder.Entity("QuizFactory.Domain.Entities.MechanicAdaptation", b =>
                 {
-                    b.OwnsMany("QuizFactory.Domain.AdaptationEvent", "Events", b1 =>
+                    b.OwnsMany("QuizFactory.Domain.Entities.AdaptationEvent", "Events", b1 =>
                         {
                             b1.Property<Guid>("StateId")
                                 .HasColumnType("uuid");
@@ -333,9 +333,9 @@ namespace QuizFactory.Persistence.Migrations
                     b.Navigation("Events");
                 });
 
-            modelBuilder.Entity("QuizFactory.Domain.PlayerAdaptation", b =>
+            modelBuilder.Entity("QuizFactory.Domain.Entities.PlayerAdaptation", b =>
                 {
-                    b.OwnsMany("QuizFactory.Domain.AdaptationEvent", "Events", b1 =>
+                    b.OwnsMany("QuizFactory.Domain.Entities.AdaptationEvent", "Events", b1 =>
                         {
                             b1.Property<Guid>("StateId")
                                 .HasColumnType("uuid");
@@ -383,15 +383,15 @@ namespace QuizFactory.Persistence.Migrations
                     b.Navigation("Events");
                 });
 
-            modelBuilder.Entity("QuizFactory.Domain.Quiz", b =>
+            modelBuilder.Entity("QuizFactory.Domain.Entities.Quiz", b =>
                 {
-                    b.HasOne("QuizFactory.Domain.SourceSnapshot", null)
+                    b.HasOne("QuizFactory.Domain.Entities.SourceSnapshot", null)
                         .WithMany()
                         .HasForeignKey("TopicId", "SourceSnapshotId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.OwnsMany("QuizFactory.Domain.Question", "Questions", b1 =>
+                    b.OwnsMany("QuizFactory.Domain.Entities.Question", "Questions", b1 =>
                         {
                             b1.Property<Guid>("QuizId")
                                 .HasColumnType("uuid");
@@ -423,16 +423,16 @@ namespace QuizFactory.Persistence.Migrations
                     b.Navigation("Questions");
                 });
 
-            modelBuilder.Entity("QuizFactory.Domain.SourceSnapshot", b =>
+            modelBuilder.Entity("QuizFactory.Domain.Entities.SourceSnapshot", b =>
                 {
-                    b.HasOne("QuizFactory.Domain.Topic", null)
+                    b.HasOne("QuizFactory.Domain.Entities.Topic", null)
                         .WithMany("Snapshots")
                         .HasForeignKey("TopicId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("QuizFactory.Domain.Topic", b =>
+            modelBuilder.Entity("QuizFactory.Domain.Entities.Topic", b =>
                 {
                     b.Navigation("Snapshots");
                 });

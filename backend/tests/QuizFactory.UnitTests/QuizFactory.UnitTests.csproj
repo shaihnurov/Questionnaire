@@ -13,7 +13,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <Compile Include="..\DomainFixture.cs" Link="DomainFixture.cs" />
+    <Compile Include="..\QuizFactory.Tests\Domain\DomainFixture.cs" Link="Domain\DomainFixture.cs" />
     <Using Include="Xunit" />
   </ItemGroup>
 

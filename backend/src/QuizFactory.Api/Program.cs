@@ -1,7 +1,7 @@
-using QuizFactory.Api;
+using QuizFactory.Api.Extensions;
 using QuizFactory.Application;
 using QuizFactory.Domain;
-using QuizFactory.Infrastructure;
+using QuizFactory.Infrastructure.Extensions;
 using QuizFactory.Persistence;
 using Serilog;
 

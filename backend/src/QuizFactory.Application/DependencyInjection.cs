@@ -1,6 +1,6 @@
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
-using QuizFactory.Application.Behaviors;
+using QuizFactory.Application.Common.Behaviors;
 
 namespace QuizFactory.Application;
 
