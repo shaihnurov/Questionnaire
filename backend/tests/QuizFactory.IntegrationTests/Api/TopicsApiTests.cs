@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
 using QuizFactory.Application.Common.Interfaces;
 using QuizFactory.Application.Common.Interfaces.Repositories;
@@ -46,6 +47,10 @@ public sealed class TopicsApiTests(PostgresFixture postgres) : IClassFixture<Pos
             client.GetFromJsonAsync<TopicDetailsDto>($"/topics/{first.Id}"),
             client.GetFromJsonAsync<TopicDetailsDto>($"/topics/{first.Id}"));
         var snapshot = Assert.IsType<TopicSnapshotDto>(openings[0]?.Snapshot);
+        Assert.Equal("You Can See Everything", first.Title);
+        Assert.Empty(snapshot.Images);
+        Assert.False(openings[0]!.IsEligible);
+        Assert.Equal($"Недостаточно свободных изображений: 0 из 4. Недостаточно текста: {snapshot.Fragments.Single().Text.Length} из 8000 символов.", openings[0]!.IneligibilityReason);
         Assert.Equal(snapshot.Id, openings[1]?.Snapshot?.Id);
 
         source.SetRanking("2026-12-08Z", 84163385, 500);
@@ -66,7 +71,12 @@ public sealed class TopicsApiTests(PostgresFixture postgres) : IClassFixture<Pos
         Assert.Contains(listed!, item => item.Id == current.Id);
         Assert.Contains(listed!, item => item.IsDemo && item.Id == demoId);
         Assert.Equal(snapshot.Id, (await client.GetFromJsonAsync<TopicDetailsDto>($"/topics/{first.Id}"))?.Snapshot?.Id);
-        Assert.NotNull((await client.GetFromJsonAsync<TopicDetailsDto>($"/topics/{demoId}"))?.Snapshot);
+        await using var configured = app.WithWebHostBuilder(builder => builder.UseSetting("Generation:MinImages", "1").UseSetting("Generation:MinTextLength", "5"));
+        using var configuredClient = configured.CreateClient();
+        var demo = await configuredClient.GetFromJsonAsync<TopicDetailsDto>($"/topics/{demoId}");
+        Assert.True(demo!.IsEligible);
+        Assert.Null(demo.IneligibilityReason);
+        Assert.Equal("Земля", Assert.Single(demo.Snapshot!.Images).Description);
         using var missing = await client.GetAsync($"/topics/{Guid.NewGuid()}");
         Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);
 
@@ -82,7 +92,8 @@ public sealed class TopicsApiTests(PostgresFixture postgres) : IClassFixture<Pos
     {
         using var scope = services.CreateScope();
         var demo = new Topic("Demo", 1, isDemo: true);
-        demo.AddSnapshot(new Uri("https://example.org/demo"), DateTimeOffset.UtcNow, [new SourceFragment(Guid.NewGuid(), 1, "Текст")], []);
+        var image = new SourceImage(Guid.NewGuid(), new Uri("https://example.org/earth.jpg"), "NASA", "Public domain", new Uri("https://example.org/file"), "Земля");
+        demo.AddSnapshot(new Uri("https://example.org/demo"), DateTimeOffset.UtcNow, [new SourceFragment(Guid.NewGuid(), 1, "Текст")], [image]);
         scope.ServiceProvider.GetRequiredService<ITopicRepository>().Add(demo);
         await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync(CancellationToken.None);
         return demo.Id;
@@ -158,7 +169,11 @@ public sealed class TopicsApiTests(PostgresFixture postgres) : IClassFixture<Pos
                 return new(HttpStatusCode.Forbidden);
 
             if (request.RequestUri.Query.Contains("prop=imageinfo", StringComparison.Ordinal))
-                return Json(WikipediaTopicSourceTests.Fixture("imageinfo"));
+            {
+                var files = JsonNode.Parse(WikipediaTopicSourceTests.Fixture("imageinfo"))!;
+                files["query"]!["pages"]!.AsArray().RemoveAt(0);
+                return Json(files.ToJsonString());
+            }
 
             await Task.Delay(TimeSpan.FromMilliseconds(50), cancellationToken);
             return Json(WikipediaTopicSourceTests.Fixture("article"));

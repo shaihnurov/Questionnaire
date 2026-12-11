@@ -36,7 +36,7 @@ function MaterialImage({ image }: { image: TopicImage }) {
         <img
           src={url.href}
           onError={() => setFailed(true)}
-          alt="Иллюстрация к статье"
+          alt={image.description}
           loading="lazy"
           className="max-h-64 w-full min-w-0 rounded-md object-contain"
         />
@@ -139,7 +139,7 @@ export function TopicMaterials({ id }: { id: string }) {
               Сгенерировать 5 викторин
             </Button>
             <p id="generation-status" className="text-sm text-muted">
-              Генерация ещё недоступна.
+              {details.ineligibilityReason ?? 'Генерация ещё недоступна.'}
             </p>
           </div>
         </>

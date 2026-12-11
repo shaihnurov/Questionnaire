@@ -4,10 +4,13 @@
 - Source: Wikipedia featured feed `https://en.wikipedia.org/api/rest_v1/feed/featured/{yyyy}/{mm}/{dd}`, section `mostread`.
 - `mostread` can be absent for the current day: fall back to previous days (max 3).
 - Popularity = daily views; show rank and the view history trend as "why trending".
-- Filter out main page and service pages.
+- Из рейтинга исключаются главная и служебные страницы, а также заголовки, начинающиеся с «Deaths in » или «List of » (без учёта регистра).
 - Source materials: article text split into numbered fragments, plus images with URL, author, license, file page.
-- Сохраняются только изображения с подтверждённой свободной лицензией или статусом public domain и полной атрибуцией.
-  Несвободные файлы (например, киноафиши, размещённые по fair use), файлы с неизвестной лицензией и без указания автора пропускаются.
+- В снимок попадают только JPEG, PNG и WebP шириной от 400 пикселей. По названию файла исключаются логотипы, флаги, значки, карты и служебная графика защиты и обслуживания.
+- Обязательны автор, адрес файла, страница файла, лицензия и непустое описание ImageDescription. Описание и атрибуция сохраняются без HTML.
+- Разрешены CC BY, CC BY-SA, CC0 и общественное достояние (public domain), включая региональные варианты. Файлы с NonFree, fair use или неизвестной лицензией пропускаются.
+- Для генерации требуется не менее `Generation__MinImages` отобранных изображений (по умолчанию 4) и `Generation__MinTextLength` символов (по умолчанию 8000, сумма длин фрагментов без разделителей).
+  В деталях темы `isEligible` показывает готовность снимка, `ineligibilityReason` содержит все причины отказа или null. При нехватке материалов причина видна рядом с отключённой кнопкой генерации.
 - Store a snapshot (URL, retrieved date) so facts stay verifiable.
 - Topic source is an interface. If the network is unavailable, show the error with Retry; the demo topic stays usable.
  
@@ -29,7 +32,7 @@
 ## Five quizzes per topic
 Quick Facts (MultipleChoice), True or False (TrueFalse), Picture Guess (ImageReveal),
 Deep Dive (MultipleChoice, details), Mixed Challenge (по два вопроса каждой из трёх механик).
-Each has a pool of 6 questions (2 per difficulty 1-3); one attempt serves 4.
+В пуле Picture Guess от 4 до 6 вопросов, по одному изображению на вопрос. В остальных викторинах по 6 вопросов (по 2 на каждый уровень сложности от 1 до 3). В попытке всегда 4 вопроса.
 Попытка выбирает неиспользованный вопрос ближайшей к целевой сложности. При равном расстоянии выбирает более лёгкий вопрос, а при одинаковой сложности следует порядку пула. В попытке сохраняются целевая и фактическая сложности каждого вопроса.
 If a topic lacks images, fail the image stage with a clear message; never invent images.
  

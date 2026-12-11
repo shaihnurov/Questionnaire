@@ -18,6 +18,8 @@ services:
     restart: on-failure
     environment:
       ConnectionStrings__Postgres: Host=postgres;Database=questionnaire;Username=questionnaire
+      Generation__MinImages: ${Generation__MinImages:-4}
+      Generation__MinTextLength: ${Generation__MinTextLength:-8000}
       Wikipedia__UserAgent: ${Wikipedia__UserAgent:-}
       PGPASSWORD: ${POSTGRES_PASSWORD:?Задайте POSTGRES_PASSWORD в .env или окружении}
     depends_on:

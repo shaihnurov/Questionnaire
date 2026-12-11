@@ -1,5 +1,6 @@
 using QuizFactory.Api.Middleware;
 using QuizFactory.Application.Common.Interfaces;
+using QuizFactory.Domain.ValueObjects;
 using QuizFactory.Infrastructure.Topics;
 
 namespace QuizFactory.Api.Extensions;
@@ -15,6 +16,7 @@ internal static class DependencyInjection
     public static IServiceCollection AddApi(this IServiceCollection services)
     {
         services.AddSingleton(TimeProvider.System);
+        services.AddSingleton(provider => provider.GetRequiredService<IConfiguration>().GetSection("Generation").Get<GenerationRequirements>() ?? new GenerationRequirements());
         services.AddHttpClient<ITopicSource, WikipediaTopicSource>((provider, client) =>
         {
             client.BaseAddress = new Uri("https://en.wikipedia.org/");

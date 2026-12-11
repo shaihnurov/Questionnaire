@@ -13,6 +13,61 @@ namespace QuizFactory.IntegrationTests.Infrastructure.Topics;
 public sealed class WikipediaTopicSourceTests
 {
     /// <summary>
+    /// Проверяет каждое ограничение независимо на одном файле
+    /// </summary>
+    [Theory]
+    [InlineData("mime", "image/png", true)]
+    [InlineData("mime", "image/webp", true)]
+    [InlineData("mime", "image/svg+xml", false)]
+    [InlineData("mime", "image/gif", false)]
+    [InlineData("width", "399", false)]
+    [InlineData("width", "400", true)]
+    [InlineData("title", "File:Team_logo.png", false)]
+    [InlineData("title", "File:Flag of France.jpg", false)]
+    [InlineData("title", "File:Film-icon.jpg", false)]
+    [InlineData("title", "File:World Map.jpg", false)]
+    [InlineData("title", "File:Semi-protection-shackle.png", false)]
+    [InlineData("title", "File:Ambox warning.png", false)]
+    [InlineData("title", "File:Maintenance.png", false)]
+    [InlineData("title", "File:Maple tree.jpg", true)]
+    [InlineData("ImageDescription", null, false)]
+    [InlineData("ImageDescription", "<i> </i>", false)]
+    [InlineData("Artist", null, false)]
+    [InlineData("NonFree", "true", false)]
+    [InlineData("LicenseShortName", "Fair use", false)]
+    [InlineData("License", "unknown", false)]
+    [InlineData("License", "CC BY-NC 4.0", false)]
+    [InlineData("License", "cc-by-4.0", true)]
+    [InlineData("License", "CC BY-SA 3.0 DE", true)]
+    [InlineData("License", "CC0", true)]
+    [InlineData("License", "PD-US-expired", true)]
+    [InlineData("License", "Public domain UK", true)]
+    public async Task FiltersImageMetadata(string field, string? value, bool expected)
+    {
+        var response = JsonNode.Parse(Fixture("imageinfo"))!;
+        var page = response["query"]!["pages"]![0]!;
+        var image = page["imageinfo"]![0]!;
+        var metadata = image["extmetadata"]!;
+        if (field == "title")
+            page[field] = value;
+        else if (field == "width")
+            image[field] = int.Parse(value!);
+        else if (field == "mime")
+            image[field] = value;
+        else
+        {
+            if (field == "License")
+                metadata.AsObject().Remove("LicenseShortName");
+            metadata[field] = new JsonObject { ["value"] = value };
+        }
+
+        using var transport = new ScriptedTransport(Json(Fixture("article")), Json(response.ToJsonString()));
+        using var client = Client(transport);
+        var materials = await new WikipediaTopicSource(client, new FixedClock()).GetMaterialsAsync(84163385, CancellationToken.None);
+        Assert.Equal(expected, materials.Images.Any());
+    }
+
+    /// <summary>
     /// Проверяет откат по дате, фильтрацию, дедупликацию и лимит
     /// </summary>
     [Fact]
@@ -41,6 +96,7 @@ public sealed class WikipediaTopicSourceTests
 
         Assert.Equal(new DateOnly(2026, 12, 8), ranking.Day);
         Assert.Equal(20, ranking.Topics.Count);
+        Assert.DoesNotContain(ranking.Topics, item => item.Title.StartsWith("List of ") || item.Title.StartsWith("Deaths in "));
         Assert.Equal(2139900, ranking.Topics[0].PageId);
         Assert.Equal(329428, ranking.Topics[0].Views);
         Assert.All(ranking.Topics.SelectMany(item => item.History), item => Assert.Null(item.Rank));
@@ -69,6 +125,9 @@ public sealed class WikipediaTopicSourceTests
         Assert.Equal($"https://en.wikipedia.org/wiki/Special:PermanentLink/{article["lastrevid"]}", materials.Url.AbsoluteUri);
         var image = Assert.Single(materials.Images);
         Assert.Equal("NASA", image.Author);
+        Assert.Equal("Earth Eastern Hemisphere", image.Description);
+        Assert.Contains("ImageDescription", transport.Paths[2]);
+        Assert.Contains("size", transport.Paths[2]);
         Assert.Equal("Public domain", image.License);
         Assert.Equal("commons.wikimedia.org", image.FilePage.Host);
         Assert.Contains("explaintext=1", transport.Paths[0]);

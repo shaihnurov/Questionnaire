@@ -197,10 +197,13 @@ export interface components {
             license: string;
             /** Format: uri */
             filePage: string;
+            description: string;
         };
         TopicDetailsDto: {
             topic: components["schemas"]["TopicSummaryDto"];
             snapshot: null | components["schemas"]["TopicSnapshotDto"];
+            isEligible: boolean;
+            ineligibilityReason: null | string;
         };
         TopicSnapshotDto: {
             /** Format: uuid */

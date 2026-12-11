@@ -25,7 +25,9 @@
             "url": "https://upload.wikimedia.org/wikipedia/commons/6/6f/Earth_Eastern_Hemisphere.jpg?utm_source=en.wikipedia.org&utm_campaign=imageinfo&utm_content=original",
             "descriptionurl": "https://commons.wikimedia.org/wiki/File:Earth_Eastern_Hemisphere.jpg",
             "descriptionshorturl": "https://commons.wikimedia.org/wiki/Special:Redirect/page/512571",
+            "width": 2048,
             "extmetadata": {
+              "ImageDescription": { "value": "<b>Earth</b> Eastern Hemisphere" },
               "Artist": {
                 "value": "NASA",
                 "source": "commons-desc-page"

@@ -26,7 +26,7 @@ public sealed partial class WikipediaTopicSource(HttpClient client, TimeProvider
     private static readonly HashSet<string> FreeLicenses = new(StringComparer.OrdinalIgnoreCase)
     {
         "cc0", "cc0-1.0", "cc-zero", "pd", "public domain", "pdm", "pdm-1.0",
-        "Public domain mark", "Public Domain Mark 1.0", "cc0 1.0", "gfdl", "gfdl-1.2", "gfdl-1.3", "GFDL 1.2", "GFDL 1.3"
+        "Public domain mark", "Public Domain Mark 1.0", "cc0 1.0"
     };
 
     /// <inheritdoc/>
@@ -71,6 +71,7 @@ public sealed partial class WikipediaTopicSource(HttpClient client, TimeProvider
     {
         var title = String(Property(article, "titles"), "normalized") ?? String(article, "normalizedtitle") ?? String(article, "title")?.Replace('_', ' ');
         if (string.IsNullOrWhiteSpace(title) || title.Equals("Main Page", StringComparison.OrdinalIgnoreCase) ||
+            title.StartsWith("Deaths in ", StringComparison.OrdinalIgnoreCase) || title.StartsWith("List of ", StringComparison.OrdinalIgnoreCase) ||
             Number(Property(article, "namespace"), "id") != 0 ||
             Number(article, "pageid") is not > 0 || Number(article, "rank") is not (> 0 and <= int.MaxValue) || Number(article, "views") is not >= 0)
             return null;
@@ -139,8 +140,8 @@ public sealed partial class WikipediaTopicSource(HttpClient client, TimeProvider
         foreach (var batch in titles.Chunk(5))
         {
             var encoded = Uri.EscapeDataString(string.Join('|', batch));
-            var request = $"{ActionApi}&titles={encoded}&redirects=1&prop=imageinfo&iilimit=1&iiprop=url%7Cmime%7Cextmetadata" +
-                "&iiextmetadatafilter=Artist%7CAttribution%7CLicense%7CLicenseShortName%7CLicenseUrl%7CNonFree";
+            var request = $"{ActionApi}&titles={encoded}&redirects=1&prop=imageinfo&iilimit=1&iiprop=url%7Cmime%7Csize%7Cextmetadata" +
+                "&iiextmetadatafilter=ImageDescription%7CArtist%7CAttribution%7CLicense%7CLicenseShortName%7CLicenseUrl%7CNonFree";
             var continuation = "";
             do
             {
@@ -148,6 +149,8 @@ public sealed partial class WikipediaTopicSource(HttpClient client, TimeProvider
                 var pages = Values(Property(Property(response, "query"), "pages"));
                 foreach (var page in pages)
                 {
+                    if (String(page, "title") is not { } title || ExcludedTitle().IsMatch(title))
+                        continue;
                     if (ReadImage(Values(Property(page, "imageinfo")).FirstOrDefault()) is { } image)
                         images.TryAdd(image.FilePage, image);
                 }
@@ -178,11 +181,13 @@ public sealed partial class WikipediaTopicSource(HttpClient client, TimeProvider
         if (nonFree.ValueKind is not (JsonValueKind.Undefined or JsonValueKind.Null or JsonValueKind.False) &&
             (nonFree.ValueKind != JsonValueKind.String || nonFree.GetString()?.ToLowerInvariant() is not ("" or "false" or "0")))
             return null;
-        if (!IsFreeLicense(license ?? shortName) || url is null || filePage is null || author.Length == 0 ||
-            String(image, "mime")?.StartsWith("image/", StringComparison.OrdinalIgnoreCase) != true)
+        var description = PlainText(Metadata(metadata, "ImageDescription") ?? "");
+        if (description.Length == 0 || Number(image, "width") is not >= 400 || String(image, "mime") is not ("image/jpeg" or "image/png" or "image/webp"))
+            return null;
+        if (!IsFreeLicense(license ?? shortName) || (!string.IsNullOrEmpty(shortName) && !IsFreeLicense(shortName)) || url is null || filePage is null || author.Length == 0)
             return null;
 
-        return new SourceImage(Guid.NewGuid(), url, author, string.IsNullOrWhiteSpace(shortName) ? license! : shortName, filePage);
+        return new SourceImage(Guid.NewGuid(), url, author, string.IsNullOrWhiteSpace(shortName) ? license! : shortName, filePage, description);
     }
 
     /// <summary>
@@ -332,8 +337,16 @@ public sealed partial class WikipediaTopicSource(HttpClient client, TimeProvider
     /// <summary>
     /// Распознаёт идентификаторы свободных лицензий Creative Commons
     /// </summary>
-    [GeneratedRegex(@"^CC[ -]BY(?:-SA)?[ -](?:1\.0|2\.0|2\.5|3\.0|4\.0)(?: [A-Z]{2})?$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^(?:CC[ -]BY(?:[ -]SA)?(?:[ -](?:1\.0|2\.0|2\.5|3\.0|4\.0)(?:[ -][A-Z]{2,3})?)?|(?:PD|Public domain)[ -](?:[A-Z]{2,3}|USGov|old)(?:-[a-z0-9]+)*)$",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex FreeCreativeCommons();
+
+    /// <summary>
+    /// Отсекает служебную графику по отдельным словам в имени файла
+    /// </summary>
+    [GeneratedRegex(@"(?:^|[^a-z])(?:logo|flag|icon|map|protection|protected|maintenance|padlock|ambox|stub|lock|pp)(?:[^a-z]|$)",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex ExcludedTitle();
 
     /// <summary>
     /// Находит теги разметки в строке атрибуции

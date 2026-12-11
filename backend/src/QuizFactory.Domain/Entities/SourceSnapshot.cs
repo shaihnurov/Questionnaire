@@ -39,6 +39,11 @@ public sealed class SourceSnapshot
     public ImmutableArray<SourceImage> Images { get; private set; } = [];
 
     /// <summary>
+    /// Исключает файлы старых снимков, полученных до загрузки описаний
+    /// </summary>
+    public IEnumerable<SourceImage> GetUsableImages() => Images.Where(image => !string.IsNullOrWhiteSpace(image.Description));
+
+    /// <summary>
     /// Восстанавливает снимок из базы
     /// </summary>
     private SourceSnapshot() { }
@@ -59,9 +64,9 @@ public sealed class SourceSnapshot
             Fragments.DistinctBy(item => item.Id).Count() != Fragments.Length || Fragments.DistinctBy(item => item.Number).Count() != Fragments.Length)
             throw new ArgumentException("Фрагменты должны содержать текст, уникальный идентификатор и уникальный положительный номер.", nameof(fragments));
         if (Images.Any(item => item.Id == Guid.Empty || !IsWebUrl(item.Url) || !IsWebUrl(item.FilePage) ||
-                string.IsNullOrWhiteSpace(item.Author) || string.IsNullOrWhiteSpace(item.License)) ||
+                string.IsNullOrWhiteSpace(item.Author) || string.IsNullOrWhiteSpace(item.License) || string.IsNullOrWhiteSpace(item.Description)) ||
             Images.DistinctBy(item => item.Id).Count() != Images.Length)
-            throw new ArgumentException("Изображения должны содержать уникальный идентификатор, URL, автора и лицензию.", nameof(images));
+            throw new ArgumentException("Изображения должны содержать уникальный идентификатор, URL, автора, лицензию и описание.", nameof(images));
 
         TopicId = topicId;
         Url = url;

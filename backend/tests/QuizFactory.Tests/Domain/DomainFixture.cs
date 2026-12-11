@@ -22,7 +22,7 @@ internal static class DomainFixture
         var topic = new Topic("Тестовая тема", 3);
         topic.RecordViews(new DateOnly(2026, 12, 11), 3, 500);
         var fragment = new SourceFragment(Guid.NewGuid(), 1, "Тестовый фрагмент с проверяемой цитатой.");
-        var image = new SourceImage(Guid.NewGuid(), new Uri("https://example.test/image.jpg"), "Автор", "CC BY 4.0", new Uri("https://example.test/file"));
+        var image = new SourceImage(Guid.NewGuid(), new Uri("https://example.test/image.jpg"), "Автор", "CC BY 4.0", new Uri("https://example.test/file"), "Описание");
         var source = topic.AddSnapshot(new Uri("https://example.test/article"), Now, [fragment], withImage ? [image] : []);
         return (topic, source);
     }

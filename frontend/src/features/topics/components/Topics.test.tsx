@@ -46,6 +46,8 @@ const demo: TopicSummary = {
 
 const details: TopicDetails = {
   topic,
+  isEligible: false,
+  ineligibilityReason: 'Недостаточно свободных изображений: 1 из 4.',
   snapshot: {
     id: '2bb3ce20-4f07-4348-b6e8-bd211ff6eb25',
     url: 'https://en.wikipedia.org/wiki/Special:PermanentLink/123',
@@ -62,6 +64,7 @@ const details: TopicDetails = {
         id: '79c486e0-c64c-45c6-8240-1436ce862d2d',
         url: 'https://upload.wikimedia.org/picture.jpg',
         author: 'NASA',
+        description: 'Восточное полушарие Земли',
         license: 'Public domain',
         filePage: 'https://commons.wikimedia.org/wiki/File:Picture.jpg',
       },
@@ -134,7 +137,12 @@ describe('Рейтинг тем', () => {
 
 describe('Материалы темы', () => {
   it('показывает загрузку и отсутствие материалов', async () => {
-    vi.mocked(getTopic).mockResolvedValue({ topic: demo, snapshot: null })
+    vi.mocked(getTopic).mockResolvedValue({
+      topic: demo,
+      snapshot: null,
+      isEligible: false,
+      ineligibilityReason: 'Нет снимка темы.',
+    })
     renderRoute(demo.id)
     expect(
       screen.getByRole('status', { name: 'Загрузка материалов' }),
@@ -161,11 +169,13 @@ describe('Материалы темы', () => {
     expect(
       screen.getByRole('link', { name: 'Открыть источник' }),
     ).toHaveAttribute('href', details.snapshot?.url)
+    expect(screen.getByAltText('Восточное полушарие Земли')).toBeVisible()
     expect(screen.getByText('NASA · Public domain')).toBeVisible()
     expect(screen.getByRole('link', { name: 'Страница файла' })).toBeVisible()
     expect(
       screen.getByRole('button', { name: 'Сгенерировать 5 викторин' }),
     ).toBeDisabled()
+    expect(screen.getByText(details.ineligibilityReason!)).toBeVisible()
   })
 
   it('повторяет загрузку сломанного изображения', async () => {
