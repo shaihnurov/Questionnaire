@@ -1,0 +1,45 @@
+# Backend
+
+## Stack
+.NET 10, ASP.NET Core Web API (controllers), EF Core + Npgsql, MediatR **12.x**, FluentValidation, Mapster, Microsoft.Extensions.AI, Serilog, OpenAPI, xUnit, NSubstitute, Testcontainers.
+Do not use FluentAssertions 8+.
+
+## Projects (`backend/src`, names `QuizFactory.*`)
+| Project | Contains | References |
+|---|---|---|
+| Domain | entities, value objects, enums, domain rules, scoring, adaptation rules | nothing |
+| Application | Commands, Queries, handlers, DTOs, validators, mappings, interfaces | Domain |
+| Persistence | DbContext, configurations, migrations, repositories | Application, Domain |
+| Infrastructure | topic sources, LLM client, background generation worker | Application, Domain |
+| Api | controllers, middleware, DI composition root | Application; Persistence and Infrastructure for DI only |
+
+Tests: `backend/tests/QuizFactory.UnitTests`, `QuizFactory.IntegrationTests`.
+
+## Rules
+- Controllers only map the request, call `ISender`, and map the result. No logic.
+- One use case = one Command or Query with its handler and validator, grouped by feature folder.
+- Validation runs in a MediatR pipeline behavior.
+- Invariants and status transitions live in Domain methods, not in handlers or setters.
+- Repositories are per aggregate. No generic repository. Read queries project to DTOs, `AsNoTracking`.
+- Never expose entities from the API.
+- Errors are RFC 7807 ProblemDetails with a stable `code`; generation errors also carry `stage`.
+- Async all the way with `CancellationToken`.
+- File-scoped namespaces, primary constructors where they fit, nullable enabled, warnings as errors.
+- Brief XML `<summary>` on all public/private members and property.
+- IDs: `Guid` for aggregates.
+
+## Infrastructure decisions
+- Generation runs in a `BackgroundService`; the job and its stage are stored in PostgreSQL, so retry works
+  and unfinished jobs are recovered on restart. The client polls job status.
+- No Redis, RabbitMQ or SignalR unless a task asks for them.
+- LLM: one OpenAI-compatible client behind an Application interface. LM Studio and cloud providers differ
+  only by config: `Llm__BaseUrl`, `Llm__Model`, `Llm__ApiKey` (key optional for LM Studio).
+- The app must start with no LLM configured; only generation is unavailable (see Demo mode in `docs/PRODUCT.md`).
+- Tests substitute the LLM interface; there is no fake provider in production code.
+- Request structured JSON output, then validate it in code. Never trust model output.
+- External HTTP: typed `HttpClient`, timeout, retry, descriptive `User-Agent`.
+
+## Commands (from `backend/`)
+- `dotnet build`
+- `dotnet test`
+- `dotnet ef migrations add <Name> -p src/QuizFactory.Persistence -s src/QuizFactory.Api`

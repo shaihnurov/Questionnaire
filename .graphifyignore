@@ -1,0 +1,9 @@
+AGENTS.md
+**/*.md
+**/bin/
+**/obj/
+**/node_modules/
+**/dist/
+**/Migrations/
+**/*.generated.ts
+.codex/
