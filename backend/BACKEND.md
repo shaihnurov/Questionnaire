@@ -43,3 +43,11 @@ Tests: `backend/tests/QuizFactory.UnitTests`, `QuizFactory.IntegrationTests`.
 - `dotnet build`
 - `dotnet test`
 - `dotnet ef migrations add <Name> -p src/QuizFactory.Persistence -s src/QuizFactory.Api`
+
+## Запуск каркаса
+
+Из каталога `backend/` выполните `dotnet run --project src/QuizFactory.Api`. Профиль HTTP использует порт 5174. Для запуска без профиля укажите `ASPNETCORE_URLS`, например `http://localhost:5174`.
+
+- `ConnectionStrings__Postgres` задаёт строку подключения PostgreSQL. API запускается и без неё, при этом `/health` возвращает `503 Unhealthy` до появления доступной базы.
+- `/openapi/v1.json` публикует схему для генератора типов frontend.
+- `appsettings.example.json` показывает структуру конфигурации. Уровень журналирования можно задать переменной `Serilog__MinimumLevel__Default`.

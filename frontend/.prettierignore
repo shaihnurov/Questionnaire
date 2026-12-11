@@ -1,0 +1,6 @@
+dist
+coverage
+package-lock.json
+src/shared/api/schema.d.ts
+DESIGN.md
+SCREENS.md
