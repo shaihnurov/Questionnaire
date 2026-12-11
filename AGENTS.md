@@ -31,7 +31,12 @@ Do not read files for the other side unless the task changes the API contract.
 - If a requirement is ambiguous or conflicts with these docs, ask before coding.
 - Do not add a dependency without naming it and the reason in your report. Free/OSS licenses only.
 - Never commit secrets. Configuration comes from environment variables; keep `.env.example` current.
-- Do not commit or push. The user reviews and commits (Conventional Commits).
+- Commit your own work when a task is complete and all checks pass. Use Conventional Commits
+  with a body explaining what and why. Split unrelated changes into separate commits.
+- Before committing, check `git status` and the staged diff: no secrets, .env, build output
+  or files unrelated to the task.
+- If a check fails or could not be run, do not commit; report it.
+- Never push, amend, rebase, reset or otherwise rewrite history.
 - Comments in code, UI text and docs are in Russian.
 
 ## Definition of done
