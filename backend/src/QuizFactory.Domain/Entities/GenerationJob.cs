@@ -38,7 +38,7 @@ public sealed class GenerationJob : AggregateRoot
     public GenerationJob(Guid topicId)
     {
         if (topicId == Guid.Empty)
-            throw new ArgumentException("Требуется идентификатор темы.", nameof(topicId));
+            throw new ArgumentException("A topic ID is required.", nameof(topicId));
         TopicId = topicId;
     }
 
@@ -48,7 +48,7 @@ public sealed class GenerationJob : AggregateRoot
     public void Start()
     {
         if (State != GenerationState.Pending)
-            throw new InvalidOperationException("Запуск доступен только для ожидающего задания.");
+            throw new InvalidOperationException("Only pending jobs can start.");
 
         State = GenerationState.Running;
         Touch();
@@ -63,10 +63,10 @@ public sealed class GenerationJob : AggregateRoot
         ArgumentNullException.ThrowIfNull(source);
 
         if (source.TopicId != TopicId)
-            throw new ArgumentException("Снимок относится к другой теме.", nameof(source));
+            throw new ArgumentException("The snapshot belongs to another topic.", nameof(source));
         if (source.Images.IsEmpty)
         {
-            Fail("В источнике нет изображений для викторины Picture Guess.");
+            Fail("The source has no images for Picture Guess.");
             return;
         }
 
@@ -95,7 +95,7 @@ public sealed class GenerationJob : AggregateRoot
         var batch = quizzes.ToArray();
         if (batch.Length != Enum.GetValues<QuizKind>().Length || batch.Select(quiz => quiz.Kind).Distinct().Count() != batch.Length ||
             batch.Any(quiz => quiz.TopicId != TopicId || quiz.SourceSnapshotId != source.Id || quiz.Status != QuizStatus.Draft))
-            throw new ArgumentException("Требуется полный набор черновиков разных типов из снимка задания.", nameof(quizzes));
+            throw new ArgumentException("A complete set of distinct draft quizzes from the job snapshot is required.", nameof(quizzes));
 
         State = GenerationState.Completed;
         Touch();
@@ -119,7 +119,7 @@ public sealed class GenerationJob : AggregateRoot
     public void Retry()
     {
         if (State != GenerationState.Failed)
-            throw new InvalidOperationException("Повтор доступен только для задания с ошибкой.");
+            throw new InvalidOperationException("Only failed jobs can be retried.");
 
         Error = null;
         Stage = GenerationStage.FetchingSources;
@@ -143,6 +143,6 @@ public sealed class GenerationJob : AggregateRoot
     private void RequireStage(GenerationStage expected)
     {
         if (State != GenerationState.Running || Stage != expected)
-            throw new InvalidOperationException("Действие недоступно на текущем этапе задания.");
+            throw new InvalidOperationException("This action is unavailable at the current stage.");
     }
 }

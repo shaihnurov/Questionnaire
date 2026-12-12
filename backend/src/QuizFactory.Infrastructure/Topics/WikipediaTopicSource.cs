@@ -53,7 +53,7 @@ public sealed partial class WikipediaTopicSource(HttpClient client, TimeProvider
                 continue;
 
             if (!TryReadDay(String(mostRead, "date"), out var day))
-                throw new TopicSourceException("Wikipedia не указала дату рейтинга.");
+                throw new TopicSourceException("Wikipedia did not specify the ranking date.");
 
             var ranked = articles.Select(ReadArticle).OfType<RankedTopic>()
                 .OrderBy(item => item.Rank).DistinctBy(item => item.PageId).Take(20).ToArray();
@@ -61,7 +61,7 @@ public sealed partial class WikipediaTopicSource(HttpClient client, TimeProvider
                 return new TopicRanking(day, ranked);
         }
 
-        throw new TopicSourceException("В ленте Wikipedia нет доступного рейтинга.");
+        throw new TopicSourceException("No ranking is available in the Wikipedia feed.");
     }
 
     /// <summary>
@@ -122,7 +122,7 @@ public sealed partial class WikipediaTopicSource(HttpClient client, TimeProvider
         while (continuation.Length > 0);
 
         if (string.IsNullOrWhiteSpace(extract) || revision is not > 0)
-            throw new TopicSourceException("Wikipedia не вернула полный текст статьи.");
+            throw new TopicSourceException("Wikipedia did not return the full article.");
 
         var fragments = ParagraphBreak().Split(extract).Select(item => item.Trim()).Where(item => item.Length > 0)
             .Select((item, index) => new SourceFragment(Guid.NewGuid(), index + 1, item)).ToArray();
@@ -201,7 +201,7 @@ public sealed partial class WikipediaTopicSource(HttpClient client, TimeProvider
     private async Task<JsonElement> ReadJsonAsync(string path, CancellationToken cancellationToken, bool allowNotFound = false)
     {
         if (client.DefaultRequestHeaders.UserAgent.Count == 0)
-            throw new TopicSourceException("Настройте Wikipedia__UserAgent для запросов к Wikipedia.");
+            throw new TopicSourceException("Configure Wikipedia__UserAgent to access Wikipedia.");
 
         for (var attempt = 0; ; attempt++)
         {
@@ -220,13 +220,13 @@ public sealed partial class WikipediaTopicSource(HttpClient client, TimeProvider
                         using var data = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(attemptTimeout.Token),
                             cancellationToken: attemptTimeout.Token);
                         if (data.RootElement.ValueKind != JsonValueKind.Object || Property(data.RootElement, "error").ValueKind != JsonValueKind.Undefined)
-                            throw new TopicSourceException("Wikipedia вернула ошибку API.");
+                            throw new TopicSourceException("Wikipedia returned an API error.");
 
                         return data.RootElement.Clone();
                     }
 
                     if (attempt == 2 || (response.StatusCode != HttpStatusCode.TooManyRequests && (int)response.StatusCode < 500))
-                        throw new TopicSourceException($"Wikipedia вернула HTTP {(int)response.StatusCode}.");
+                        throw new TopicSourceException($"Wikipedia returned HTTP {(int)response.StatusCode}.");
 
                     delay = RetryDelay(response.Headers.RetryAfter, attempt);
                 }
@@ -234,13 +234,13 @@ public sealed partial class WikipediaTopicSource(HttpClient client, TimeProvider
                     exception is OperationCanceledException && !cancellationToken.IsCancellationRequested)
                 {
                     if (attempt == 2)
-                        throw new TopicSourceException("Запрос к Wikipedia не завершился.", exception);
+                        throw new TopicSourceException("The Wikipedia request failed.", exception);
 
                     delay = RetryDelay(null, attempt);
                 }
                 catch (JsonException exception)
                 {
-                    throw new TopicSourceException("Wikipedia вернула некорректный JSON.", exception);
+                    throw new TopicSourceException("Wikipedia returned invalid JSON.", exception);
                 }
             }
 
@@ -270,7 +270,7 @@ public sealed partial class WikipediaTopicSource(HttpClient client, TimeProvider
         }
         catch (OperationCanceledException exception) when (!cancellationToken.IsCancellationRequested)
         {
-            throw new TopicSourceException("Истекло время ожидания Wikipedia.", exception);
+            throw new TopicSourceException("The Wikipedia request timed out.", exception);
         }
     }
 

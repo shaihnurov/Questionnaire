@@ -59,14 +59,14 @@ public sealed class SourceSnapshot
         Images = [.. images];
 
         if (!IsWebUrl(url) || retrievedAt == default)
-            throw new ArgumentException("Для снимка нужны URL статьи и время получения.");
+            throw new ArgumentException("A snapshot needs an article URL and retrieval time.");
         if (Fragments.IsEmpty || Fragments.Any(item => item.Id == Guid.Empty || item.Number <= 0 || string.IsNullOrWhiteSpace(item.Text)) ||
             Fragments.DistinctBy(item => item.Id).Count() != Fragments.Length || Fragments.DistinctBy(item => item.Number).Count() != Fragments.Length)
-            throw new ArgumentException("Фрагменты должны содержать текст, уникальный идентификатор и уникальный положительный номер.", nameof(fragments));
+            throw new ArgumentException("Fragments require text, a unique ID and a unique positive number.", nameof(fragments));
         if (Images.Any(item => item.Id == Guid.Empty || !IsWebUrl(item.Url) || !IsWebUrl(item.FilePage) ||
                 string.IsNullOrWhiteSpace(item.Author) || string.IsNullOrWhiteSpace(item.License) || string.IsNullOrWhiteSpace(item.Description)) ||
             Images.DistinctBy(item => item.Id).Count() != Images.Length)
-            throw new ArgumentException("Изображения должны содержать уникальный идентификатор, URL, автора, лицензию и описание.", nameof(images));
+            throw new ArgumentException("Images require a unique ID, URL, author, license and description.", nameof(images));
 
         TopicId = topicId;
         Url = url;

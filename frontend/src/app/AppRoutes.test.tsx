@@ -16,15 +16,15 @@ function renderRoute(path: string) {
 
 describe('Маршруты приложения', () => {
   it.each([
-    ['/', 'Темы'],
-    ['/editor', 'Темы'],
-    ['/editor/topics/topic-1', 'Материалы по теме'],
-    ['/editor/quizzes/quiz-1', 'Редактирование викторины'],
-    ['/editor/adaptation', 'Адаптация'],
-    ['/play', 'Викторины'],
-    ['/play/quiz-1', 'Прохождение викторины'],
-    ['/play/attempts/attempt-1', 'Результаты попытки'],
-    ['/missing', 'Страница не найдена'],
+    ['/', 'Topics'],
+    ['/editor', 'Topics'],
+    ['/editor/topics/topic-1', 'Topic materials'],
+    ['/editor/quizzes/quiz-1', 'Edit quiz'],
+    ['/editor/adaptation', 'Adaptation'],
+    ['/play', 'Quizzes'],
+    ['/play/quiz-1', 'Play quiz'],
+    ['/play/attempts/attempt-1', 'Attempt results'],
+    ['/missing', 'Page not found'],
   ])('открывает %s', (path, title) => {
     renderRoute(path)
     expect(screen.getByRole('heading', { name: title, level: 1 })).toBeVisible()
@@ -33,14 +33,14 @@ describe('Маршруты приложения', () => {
   it('переключается из редактора в игру', () => {
     renderRoute('/editor/topics')
     expect(
-      screen.getByRole('navigation', { name: 'Разделы редактора' }),
+      screen.getByRole('navigation', { name: 'Editor sections' }),
     ).toBeVisible()
 
-    fireEvent.click(screen.getByRole('link', { name: 'Игра' }))
+    fireEvent.click(screen.getByRole('link', { name: 'Play' }))
 
-    expect(screen.getByRole('heading', { name: 'Викторины' })).toBeVisible()
+    expect(screen.getByRole('heading', { name: 'Quizzes' })).toBeVisible()
     expect(
-      screen.queryByRole('navigation', { name: 'Разделы редактора' }),
+      screen.queryByRole('navigation', { name: 'Editor sections' }),
     ).not.toBeInTheDocument()
   })
 })

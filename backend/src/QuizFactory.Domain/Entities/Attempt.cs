@@ -68,13 +68,13 @@ public sealed class Attempt : AggregateRoot
         ArgumentNullException.ThrowIfNull(source);
 
         if (playerId == Guid.Empty)
-            throw new ArgumentException("Требуется идентификатор игрока.", nameof(playerId));
+            throw new ArgumentException("A player ID is required.", nameof(playerId));
         if (startingDifficulty is < 1 or > 3)
             throw new ArgumentOutOfRangeException(nameof(startingDifficulty));
         if (quiz.Status != QuizStatus.ReadyForPublication)
-            throw new InvalidOperationException("Начать попытку можно только для готовой викторины.");
+            throw new InvalidOperationException("Only published quizzes can be played.");
         if (source.Id != quiz.SourceSnapshotId || source.TopicId != quiz.TopicId)
-            throw new ArgumentException("Требуется исходный снимок викторины.", nameof(source));
+            throw new ArgumentException("The original quiz snapshot is required.", nameof(source));
 
         PlayerId = playerId;
         QuizId = quiz.Id;
@@ -93,7 +93,7 @@ public sealed class Attempt : AggregateRoot
     public ServedQuestion ServeNext()
     {
         if (_served.Count == QuestionLimit || _served.Any(question => question.AnswerIndex is null))
-            throw new InvalidOperationException("Выдача следующего вопроса сейчас недоступна.");
+            throw new InvalidOperationException("The next question is unavailable.");
 
         var question = Pool.Where(item => !_served.Any(served => served.QuestionId == item.QuestionId))
             .OrderBy(item => Math.Abs(item.Difficulty - TargetDifficulty)).ThenBy(item => item.Difficulty).First();
@@ -113,7 +113,7 @@ public sealed class Attempt : AggregateRoot
     {
         var served = GetPendingQuestion(questionId);
         if (GetSnapshot(questionId).Mechanic != Mechanic.ImageReveal)
-            throw new InvalidOperationException("Раскрытие доступно только для вопроса с изображением.");
+            throw new InvalidOperationException("Only image questions support reveals.");
 
         served.Reveal();
         Touch();
@@ -153,7 +153,7 @@ public sealed class Attempt : AggregateRoot
     public int GetMaximumScore()
     {
         if (!IsCompleted)
-            throw new InvalidOperationException("Попытка ещё не завершена.");
+            throw new InvalidOperationException("The attempt is incomplete.");
 
         return _served.Sum(question => GetSnapshot(question.QuestionId).Mechanic == Mechanic.ImageReveal ? 150 : 100);
     }
@@ -163,7 +163,7 @@ public sealed class Attempt : AggregateRoot
     /// </summary>
     private ServedQuestion GetPendingQuestion(Guid questionId) =>
         _served.SingleOrDefault(item => item.QuestionId == questionId && item.AnswerIndex is null)
-        ?? throw new InvalidOperationException("На этот вопрос сейчас нельзя ответить или раскрыть изображение.");
+        ?? throw new InvalidOperationException("This question cannot be answered or revealed now.");
 
     /// <summary>
     /// Находит содержимое вопроса в снимке попытки

@@ -29,7 +29,7 @@ public sealed class Quiz : AggregateRoot
     public QuizKind Kind { get; private set; }
 
     /// <summary>
-    /// Редакторский статус
+    /// Editorский статус
     /// </summary>
     public QuizStatus Status { get; private set; }
 
@@ -67,7 +67,7 @@ public sealed class Quiz : AggregateRoot
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(content);
         if (source.Id != SourceSnapshotId || source.TopicId != TopicId)
-            throw new ArgumentException("Вопрос должен ссылаться на исходный снимок викторины.", nameof(source));
+            throw new ArgumentException("The question must reference the original quiz snapshot.", nameof(source));
 
         var question = FindQuestion(questionId);
         ValidatePool(source, Kind, [.. _questions.Select(item => item == question ? content : item.Content)]);
@@ -99,7 +99,7 @@ public sealed class Quiz : AggregateRoot
         if (Status == QuizStatus.ReadyForPublication)
             return;
         if (_questions.Count(question => question.IsEnabled) < Attempt.QuestionLimit)
-            throw new InvalidOperationException("Для публикации нужны как минимум четыре доступных вопроса.");
+            throw new InvalidOperationException("Publication requires at least four enabled questions.");
 
         Status = QuizStatus.ReadyForPublication;
         Touch();
@@ -109,7 +109,7 @@ public sealed class Quiz : AggregateRoot
     /// Находит вопрос по идентификатору внутри викторины
     /// </summary>
     public Question FindQuestion(Guid id) =>
-        _questions.SingleOrDefault(question => question.Id == id) ?? throw new ArgumentException("Вопрос не входит в викторину.", nameof(id));
+        _questions.SingleOrDefault(question => question.Id == id) ?? throw new ArgumentException("The question does not belong to this quiz.", nameof(id));
 
     /// <summary>
     /// Фиксирует изменение содержимого или доступности
@@ -126,12 +126,12 @@ public sealed class Quiz : AggregateRoot
     private static void ValidatePool(SourceSnapshot source, QuizKind kind, QuestionContent[] pool)
     {
         if (pool.Length != 6)
-            throw new ArgumentException("Пул должен содержать шесть вопросов.", nameof(pool));
+            throw new ArgumentException("The pool must contain six questions.", nameof(pool));
         foreach (var question in pool)
             ValidateQuestion(source, question);
 
         if (pool.GroupBy(item => item.Difficulty).Count(group => group.Count() == 2) != 3)
-            throw new ArgumentException("Нужно по два вопроса каждого уровня сложности.", nameof(pool));
+            throw new ArgumentException("Two questions per difficulty level are required.", nameof(pool));
 
         var mechanics = pool.Select(question => question.Mechanic).Distinct().ToArray();
         var allowed = kind switch
@@ -143,9 +143,9 @@ public sealed class Quiz : AggregateRoot
             _ => throw new ArgumentOutOfRangeException(nameof(kind))
         };
         if (mechanics.Length != allowed.Length || mechanics.Except(allowed).Any())
-            throw new ArgumentException("Механики вопросов не соответствуют типу викторины.", nameof(pool));
+            throw new ArgumentException("Question mechanics do not match the quiz type.", nameof(pool));
         if (kind == QuizKind.MixedChallenge && pool.GroupBy(question => question.Mechanic).Any(group => group.Count() != 2))
-            throw new ArgumentException("Для Mixed Challenge нужны два вопроса каждой механики.", nameof(pool));
+            throw new ArgumentException("Mixed Challenge requires two questions per mechanic.", nameof(pool));
     }
 
     /// <summary>
@@ -157,18 +157,18 @@ public sealed class Quiz : AggregateRoot
         ArgumentException.ThrowIfNullOrWhiteSpace(question.Text);
         ArgumentException.ThrowIfNullOrWhiteSpace(question.EvidenceQuote);
         if (question.Difficulty is < 1 or > 3 || !Enum.IsDefined(question.Mechanic))
-            throw new ArgumentException("Некорректная сложность или механика вопроса.", nameof(question));
+            throw new ArgumentException("Invalid question difficulty or mechanic.", nameof(question));
 
         var optionCount = question.Mechanic == Mechanic.TrueFalse ? 2 : 4;
         if (question.Options.IsDefaultOrEmpty || question.Options.Length != optionCount ||
             question.Options.Any(option => string.IsNullOrWhiteSpace(option.Text)) || question.Options.Count(option => option.IsCorrect) != 1 ||
             question.Options.Select(option => option.Text.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).Count() != optionCount)
-            throw new ArgumentException("Нужны уникальные варианты ответа и ровно один правильный ответ.", nameof(question));
+            throw new ArgumentException("Options must be unique with exactly one correct answer.", nameof(question));
 
         if (!source.Fragments.Any(fragment => fragment.Id == question.FragmentId && fragment.Text.Contains(question.EvidenceQuote, StringComparison.Ordinal)))
-            throw new ArgumentException("Цитата должна дословно встречаться в указанном фрагменте.", nameof(question));
+            throw new ArgumentException("The evidence quote must appear verbatim in the specified fragment.", nameof(question));
 
         if (question.Mechanic == Mechanic.ImageReveal ? !source.Images.Any(image => image.Id == question.ImageId) : question.ImageId.HasValue)
-            throw new ArgumentException("Изображение можно выбрать из снимка источника только для ImageReveal.", nameof(question));
+            throw new ArgumentException("Only ImageReveal can use an image from the snapshot.", nameof(question));
     }
 }

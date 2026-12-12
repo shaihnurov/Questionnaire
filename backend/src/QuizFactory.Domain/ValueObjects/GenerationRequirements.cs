@@ -13,15 +13,15 @@ public sealed record GenerationRequirements(int MinImages = 4, int MinTextLength
     public string? GetIneligibilityReason(SourceSnapshot? snapshot)
     {
         if (snapshot is null)
-            return "Нет снимка темы.";
+            return "No topic snapshot available.";
 
         var reasons = new List<string>();
         var imageCount = snapshot.GetUsableImages().Count();
         if (imageCount < MinImages)
-            reasons.Add($"Недостаточно свободных изображений: {imageCount} из {MinImages}.");
+            reasons.Add($"Not enough freely licensed images: {imageCount} of {MinImages}.");
         var length = snapshot.Fragments.Sum(fragment => fragment.Text.Length);
         if (length < MinTextLength)
-            reasons.Add($"Недостаточно текста: {length} из {MinTextLength} символов.");
+            reasons.Add($"Not enough text: {length} of {MinTextLength} characters.");
         return reasons.Count == 0 ? null : string.Join(" ", reasons);
     }
 }

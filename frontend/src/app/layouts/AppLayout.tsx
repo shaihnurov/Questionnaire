@@ -8,13 +8,13 @@ export function AppLayout() {
     <>
       <header className="border-b border-separator bg-surface">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
-          <span className="font-semibold">Фабрика викторин</span>
-          <nav aria-label="Основное меню" className="flex items-center gap-1">
+          <span className="font-semibold">Quiz Factory</span>
+          <nav aria-label="Main navigation" className="flex items-center gap-1">
             <NavLink to="/editor" className={linkClass}>
-              Редактор
+              Editor
             </NavLink>
             <NavLink to="/play" className={linkClass}>
-              Игра
+              Play
             </NavLink>
           </nav>
         </div>

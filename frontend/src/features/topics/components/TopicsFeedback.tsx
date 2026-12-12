@@ -32,7 +32,7 @@ export function TopicsError({
           onPress={retry}
           isPending={retrying}
         >
-          {retrying ? 'Загрузка…' : 'Повторить'}
+          {retrying ? 'Loading…' : 'Retry'}
         </Button>
       </Alert.Content>
     </Alert>

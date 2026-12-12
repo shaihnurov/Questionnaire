@@ -50,7 +50,7 @@ public sealed class TopicsApiTests(PostgresFixture postgres) : IClassFixture<Pos
         Assert.Equal("You Can See Everything", first.Title);
         Assert.Empty(snapshot.Images);
         Assert.False(openings[0]!.IsEligible);
-        Assert.Equal($"Недостаточно свободных изображений: 0 из 4. Недостаточно текста: {snapshot.Fragments.Single().Text.Length} из 8000 символов.", openings[0]!.IneligibilityReason);
+        Assert.Equal($"Not enough freely licensed images: 0 of 4. Not enough text: {snapshot.Fragments.Single().Text.Length} of 8000 characters.", openings[0]!.IneligibilityReason);
         Assert.Equal(snapshot.Id, openings[1]?.Snapshot?.Id);
 
         source.SetRanking("2026-12-08Z", 84163385, 500);

@@ -19,7 +19,7 @@ internal sealed class ValidationExceptionHandler : IExceptionHandler
         var errors = validationException.Errors.GroupBy(error => error.PropertyName)
             .ToDictionary(group => group.Key, group => group.Select(error => error.ErrorMessage).Distinct().ToArray());
 
-        await Results.ValidationProblem(errors, title: "Ошибка валидации запроса.",
+        await Results.ValidationProblem(errors, title: "Request validation failed.",
             extensions: new Dictionary<string, object?> { ["code"] = "validation_failed" }).ExecuteAsync(httpContext);
 
         return true;

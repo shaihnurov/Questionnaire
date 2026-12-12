@@ -33,7 +33,7 @@ public sealed class PlayerAdaptation : AggregateRoot
     public PlayerAdaptation(Guid playerId)
     {
         if (playerId == Guid.Empty)
-            throw new ArgumentException("Требуется идентификатор игрока.", nameof(playerId));
+            throw new ArgumentException("A player ID is required.", nameof(playerId));
         Id = playerId;
     }
 
@@ -44,7 +44,7 @@ public sealed class PlayerAdaptation : AggregateRoot
     {
         ArgumentNullException.ThrowIfNull(attempt);
         if (attempt.PlayerId != Id)
-            throw new ArgumentException("Попытка принадлежит другому игроку.", nameof(attempt));
+            throw new ArgumentException("The attempt belongs to another player.", nameof(attempt));
 
         var fraction = (decimal)attempt.Score / attempt.GetMaximumScore();
 
@@ -54,7 +54,7 @@ public sealed class PlayerAdaptation : AggregateRoot
         var highScore = fraction >= 0.8m;
         var next = Math.Clamp(StartingDifficulty + (highScore ? 1 : -1), 1, 3);
         _events.Add(new AdaptationEvent(highScore ? AdaptationSignal.HighScore : AdaptationSignal.LowScore, attempt.Id, StartingDifficulty, 
-            next, highScore ? "Результат попытки не ниже 80%." : "Результат попытки не выше 40%.", occurredAt));
+            next, highScore ? "Attempt score at or above 80%." : "Attempt score at or below 40%.", occurredAt));
 
         StartingDifficulty = next;
         Touch();

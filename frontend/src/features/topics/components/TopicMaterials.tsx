@@ -5,7 +5,7 @@ import type { TopicImage } from '../api/topics'
 import { useTopic } from '../hooks/useTopics'
 import { TopicsError, TopicsLoading } from './TopicsFeedback'
 
-const date = new Intl.DateTimeFormat('ru-RU', {
+const date = new Intl.DateTimeFormat('en-US', {
   dateStyle: 'medium',
   timeStyle: 'short',
 })
@@ -20,7 +20,7 @@ function MaterialImage({ image }: { image: TopicImage }) {
     <figure className="grid min-w-0 grid-cols-1 content-start gap-2 rounded-lg bg-surface-secondary p-3">
       {failed ? (
         <div className="grid min-h-32 place-items-center content-center gap-2 rounded-md border border-border p-3 text-center">
-          <p role="status">Изображение не загрузилось.</p>
+          <p role="status">Image failed to load.</p>
           <Button
             size="sm"
             variant="secondary"
@@ -29,7 +29,7 @@ function MaterialImage({ image }: { image: TopicImage }) {
               setFailed(false)
             }}
           >
-            Повторить загрузку
+            Retry image
           </Button>
         </div>
       ) : (
@@ -45,7 +45,7 @@ function MaterialImage({ image }: { image: TopicImage }) {
         <span>
           {image.author} · {image.license}
         </span>
-        <Link href={image.filePage}>Страница файла</Link>
+        <Link href={image.filePage}>File page</Link>
       </figcaption>
     </figure>
   )
@@ -59,19 +59,19 @@ export function TopicMaterials({ id }: { id: string }) {
   return (
     <section className="grid min-w-0 grid-cols-1 gap-4">
       <RouterLink className="w-fit text-accent underline" to="/editor/topics">
-        К списку тем
+        Back to topics
       </RouterLink>
-      <h1 className="text-2xl font-semibold">Материалы по теме</h1>
-      {query.isPending && <TopicsLoading label="Загрузка материалов" />}
+      <h1 className="text-2xl font-semibold">Topic materials</h1>
+      {query.isPending && <TopicsLoading label="Loading materials" />}
       {query.isError && (
         <TopicsError
-          message="Не удалось загрузить материалы темы."
+          message="Could not load topic materials."
           retry={() => void query.refetch()}
           retrying={query.isFetching}
         />
       )}
       {query.isSuccess && !details && (
-        <p className="text-muted">Тема не найдена.</p>
+        <p className="text-muted">Topic not found.</p>
       )}
       {details && (
         <>
@@ -89,10 +89,10 @@ export function TopicMaterials({ id }: { id: string }) {
             <>
               <Card className="min-w-0">
                 <Card.Header>
-                  <Card.Title>Текст статьи</Card.Title>
-                  <Link href={snapshot.url}>Открыть источник</Link>
+                  <Card.Title>Article text</Card.Title>
+                  <Link href={snapshot.url}>Open source</Link>
                   <p className="text-sm text-muted">
-                    Снимок от{' '}
+                    Snapshot from{' '}
                     <time dateTime={snapshot.retrievedAt}>
                       {date.format(new Date(snapshot.retrievedAt))}
                     </time>
@@ -114,7 +114,7 @@ export function TopicMaterials({ id }: { id: string }) {
               </Card>
               <Card className="min-w-0">
                 <Card.Header>
-                  <Card.Title>Изображения</Card.Title>
+                  <Card.Title>Images</Card.Title>
                 </Card.Header>
                 <Card.Content>
                   {snapshot.images.length > 0 ? (
@@ -125,21 +125,24 @@ export function TopicMaterials({ id }: { id: string }) {
                     </div>
                   ) : (
                     <p className="text-muted">
-                      В снимке нет изображений со свободной лицензией.
+                      В снимке no images со свободной лицензией.
                     </p>
                   )}
                 </Card.Content>
               </Card>
             </>
           ) : (
-            <p className="text-muted">Материалов по этой теме пока нет.</p>
+            <p className="text-muted">
+              No materials available for this topic yet.
+            </p>
           )}
           <div className="flex flex-wrap items-center gap-3">
             <Button isDisabled aria-describedby="generation-status">
-              Сгенерировать 5 викторин
+              Generate 5 quizzes
             </Button>
             <p id="generation-status" className="text-sm text-muted">
-              {details.ineligibilityReason ?? 'Генерация ещё недоступна.'}
+              {details.ineligibilityReason ??
+                'Generation is not available yet.'}
             </p>
           </div>
         </>

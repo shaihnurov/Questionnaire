@@ -47,7 +47,7 @@ const demo: TopicSummary = {
 const details: TopicDetails = {
   topic,
   isEligible: false,
-  ineligibilityReason: 'Недостаточно свободных изображений: 1 из 4.',
+  ineligibilityReason: 'Not enough freely licensed images: 1 of 4.',
   snapshot: {
     id: '2bb3ce20-4f07-4348-b6e8-bd211ff6eb25',
     url: 'https://en.wikipedia.org/wiki/Special:PermanentLink/123',
@@ -91,9 +91,9 @@ describe('Рейтинг тем', () => {
   it('показывает скелетон и пустое состояние', async () => {
     vi.mocked(listTopics).mockResolvedValue([])
     renderRoute()
-    expect(screen.getByRole('status', { name: 'Загрузка тем' })).toBeVisible()
+    expect(screen.getByRole('status', { name: 'Loading topics' })).toBeVisible()
     expect(
-      await screen.findByText('Рейтинг пуст. Нажмите «Обновить».'),
+      await screen.findByText('No ranked topics yet. Select Refresh.'),
     ).toBeVisible()
   })
 
@@ -103,13 +103,11 @@ describe('Рейтинг тем', () => {
       .mockResolvedValue([topic])
     renderRoute()
     const alert = await screen.findByRole('alert')
-    expect(alert).toHaveTextContent('Не удалось загрузить список тем.')
-    fireEvent.click(screen.getByRole('button', { name: 'Повторить' }))
+    expect(alert).toHaveTextContent('Could not load topics.')
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
     expect(await screen.findByRole('link', { name: topic.title })).toBeVisible()
-    expect(
-      screen.getByText('№4 в рейтинге · 100 просмотров за сутки'),
-    ).toBeVisible()
-    expect(screen.getByText(/Просмотров на 25 больше/)).toBeVisible()
+    expect(screen.getByText('#4 · 100 daily views')).toBeVisible()
+    expect(screen.getByText(/25 more views/)).toBeVisible()
   })
 
   it('повторяет обновление и оставляет Demo доступным при сбое', async () => {
@@ -120,16 +118,16 @@ describe('Рейтинг тем', () => {
     renderRoute()
 
     expect(await screen.findByRole('link', { name: demo.title })).toBeVisible()
-    fireEvent.click(screen.getByRole('button', { name: 'Обновить' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }))
     const alert = await screen.findByRole('alert')
-    expect(alert).toHaveTextContent('Не удалось обновить темы Wikipedia.')
+    expect(alert).toHaveTextContent('Could not refresh Wikipedia topics.')
     expect(screen.getByRole('link', { name: demo.title })).toBeVisible()
 
-    fireEvent.click(screen.getByRole('button', { name: 'Повторить' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
     expect(
       await screen.findByRole('link', { name: topic.title }),
     ).toHaveAttribute('href', `/editor/topics/${topic.id}`)
-    expect(await screen.findByText('Рейтинг обновлён.')).toBeVisible()
+    expect(await screen.findByText('Ranking updated.')).toBeVisible()
     expect(refreshTopics).toHaveBeenCalledTimes(2)
     expect(listTopics).toHaveBeenCalledTimes(1)
   })
@@ -141,14 +139,14 @@ describe('Материалы темы', () => {
       topic: demo,
       snapshot: null,
       isEligible: false,
-      ineligibilityReason: 'Нет снимка темы.',
+      ineligibilityReason: 'No topic snapshot available.',
     })
     renderRoute(demo.id)
     expect(
-      screen.getByRole('status', { name: 'Загрузка материалов' }),
+      screen.getByRole('status', { name: 'Loading materials' }),
     ).toBeVisible()
     expect(
-      await screen.findByText('Материалов по этой теме пока нет.'),
+      await screen.findByText('No materials available for this topic yet.'),
     ).toBeVisible()
   })
 
@@ -159,21 +157,22 @@ describe('Материалы темы', () => {
     renderRoute(topic.id)
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Не удалось загрузить материалы темы.',
+      'Could not load topic materials.',
     )
-    fireEvent.click(screen.getByRole('button', { name: 'Повторить' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
     expect(await screen.findByText('Полный текст статьи')).toHaveAttribute(
       'value',
       '1',
     )
-    expect(
-      screen.getByRole('link', { name: 'Открыть источник' }),
-    ).toHaveAttribute('href', details.snapshot?.url)
+    expect(screen.getByRole('link', { name: 'Open source' })).toHaveAttribute(
+      'href',
+      details.snapshot?.url,
+    )
     expect(screen.getByAltText('Восточное полушарие Земли')).toBeVisible()
     expect(screen.getByText('NASA · Public domain')).toBeVisible()
-    expect(screen.getByRole('link', { name: 'Страница файла' })).toBeVisible()
+    expect(screen.getByRole('link', { name: 'File page' })).toBeVisible()
     expect(
-      screen.getByRole('button', { name: 'Сгенерировать 5 викторин' }),
+      screen.getByRole('button', { name: 'Generate 5 quizzes' }),
     ).toBeDisabled()
     expect(screen.getByText(details.ineligibilityReason!)).toBeVisible()
   })
@@ -183,8 +182,8 @@ describe('Материалы темы', () => {
     renderRoute(topic.id)
 
     fireEvent.error(await screen.findByRole('img'))
-    expect(screen.getByText('Изображение не загрузилось.')).toBeVisible()
-    fireEvent.click(screen.getByRole('button', { name: 'Повторить загрузку' }))
+    expect(screen.getByText('Image failed to load.')).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Retry image' }))
     expect(screen.getByRole('img')).toHaveAttribute(
       'src',
       'https://upload.wikimedia.org/picture.jpg?retry=1',

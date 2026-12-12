@@ -7,13 +7,13 @@ export type TopicImage = components['schemas']['SourceImage']
 
 export async function listTopics(signal: AbortSignal) {
   const { data } = await apiClient.GET('/topics', { signal })
-  if (!data) throw new Error('Не удалось загрузить список тем.')
+  if (!data) throw new Error('Could not load topics.')
   return data
 }
 
 export async function refreshTopics() {
   const { data } = await apiClient.POST('/topics/refresh')
-  if (!data) throw new Error('Не удалось обновить темы Wikipedia.')
+  if (!data) throw new Error('Could not refresh Wikipedia topics.')
   return data
 }
 
@@ -23,6 +23,6 @@ export async function getTopic(id: string, signal: AbortSignal) {
     signal,
   })
   if (response.status === 404) return null
-  if (!data) throw new Error('Не удалось загрузить материалы темы.')
+  if (!data) throw new Error('Could not load topic materials.')
   return data
 }

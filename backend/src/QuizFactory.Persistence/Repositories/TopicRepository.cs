@@ -98,7 +98,7 @@ internal sealed class TopicRepository(QuizFactoryDbContext db) : ITopicRepositor
             catch (DbUpdateConcurrencyException) when (attempt < 2)
             {
                 db.ChangeTracker.Clear();
-                topic = await GetAsync(topic.Id, cancellationToken) ?? throw new InvalidOperationException("Тема исчезла при сохранении снимка.");
+                topic = await GetAsync(topic.Id, cancellationToken) ?? throw new InvalidOperationException("Topic disappeared while saving its snapshot.");
             }
         }
     }

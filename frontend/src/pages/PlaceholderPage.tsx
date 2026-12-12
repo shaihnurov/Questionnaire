@@ -7,7 +7,7 @@ type PlaceholderPageProps = {
 
 export function PlaceholderPage({
   title,
-  description = 'Раздел в разработке.',
+  description = 'This section is under development.',
 }: PlaceholderPageProps) {
   return (
     <Card>

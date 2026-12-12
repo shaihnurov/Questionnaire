@@ -4,8 +4,8 @@ import type { TopicSummary } from '../api/topics'
 import { useTopics } from '../hooks/useTopics'
 import { TopicsError, TopicsLoading } from './TopicsFeedback'
 
-const number = new Intl.NumberFormat('ru-RU')
-const day = new Intl.DateTimeFormat('ru-RU', {
+const number = new Intl.NumberFormat('en-US')
+const day = new Intl.DateTimeFormat('en-US', {
   day: 'numeric',
   month: 'short',
   timeZone: 'UTC',
@@ -22,21 +22,20 @@ function Views({ topic }: { topic: TopicSummary }) {
     <div className="grid gap-2 text-sm">
       {topic.rank != null && topic.views != null && (
         <p className="font-medium tabular-nums">
-          №{topic.rank} в рейтинге · {number.format(Number(topic.views))}{' '}
-          просмотров за сутки
+          #{topic.rank} · {number.format(Number(topic.views))} daily views
         </p>
       )}
       {latest && (
         <div className="grid gap-1">
           <p className="text-muted">
             {difference === null || !previous
-              ? 'Доступны просмотры за один день.'
+              ? 'Only one day of views is available.'
               : difference === 0
-                ? 'Число просмотров совпало с предыдущим наблюдением.'
-                : `Просмотров на ${number.format(Math.abs(difference))} ${difference > 0 ? 'больше' : 'меньше'} по сравнению с ${day.format(new Date(previous.day))}.`}
+                ? 'Views are unchanged since the previous observation.'
+                : `${number.format(Math.abs(difference))} ${difference > 0 ? 'more views' : 'fewer views'} compared with ${day.format(new Date(previous.day))}.`}
           </p>
           <details>
-            <summary className="cursor-pointer">Просмотры по датам</summary>
+            <summary className="cursor-pointer">Views by date</summary>
             <dl className="mt-2 grid max-h-48 gap-1 overflow-auto tabular-nums">
               {history.map((item) => (
                 <div key={item.day} className="flex flex-wrap gap-x-3">
@@ -93,35 +92,35 @@ export function TopicsList() {
   return (
     <section className="grid min-w-0 gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold">Темы</h1>
+        <h1 className="text-2xl font-semibold">Topics</h1>
         <Button
           onPress={() => refresh.mutate()}
           isPending={refresh.isPending}
           isDisabled={query.isPending}
         >
-          {refresh.isPending ? 'Обновляем…' : 'Обновить'}
+          {refresh.isPending ? 'Refreshing…' : 'Refresh'}
         </Button>
       </div>
       {refresh.isSuccess && (
         <p role="status" className="text-sm text-muted">
-          Рейтинг обновлён.
+          Ranking updated.
         </p>
       )}
-      {query.isPending && <TopicsLoading label="Загрузка тем" />}
+      {query.isPending && <TopicsLoading label="Loading topics" />}
       {refresh.isError ? (
         <TopicsError
-          message="Не удалось обновить темы Wikipedia."
+          message="Could not refresh Wikipedia topics."
           retry={() => refresh.mutate()}
         />
       ) : query.isError && !refresh.isPending ? (
         <TopicsError
-          message="Не удалось загрузить список тем."
+          message="Could not load topics."
           retry={() => void query.refetch()}
           retrying={query.isFetching}
         />
       ) : null}
       {query.isSuccess && ranked.length === 0 && (
-        <p className="text-muted">Рейтинг пуст. Нажмите «Обновить».</p>
+        <p className="text-muted">No ranked topics yet. Select Refresh.</p>
       )}
       <div className="grid gap-3">
         {ranked.map((topic) => (
@@ -131,7 +130,7 @@ export function TopicsList() {
       {demo.length > 0 && (
         <section className="grid gap-3" aria-labelledby="demo-topics">
           <h2 id="demo-topics" className="text-lg font-semibold">
-            Демонстрационные темы
+            Demo topics
           </h2>
           {demo.map((topic) => (
             <TopicCard key={topic.id} topic={topic} />

@@ -17,22 +17,22 @@ export function AppRoutes() {
           <Route path="topics/:id" element={<TopicDetailsPage />} />
           <Route
             path="quizzes/:id"
-            element={<PlaceholderPage title="Редактирование викторины" />}
+            element={<PlaceholderPage title="Edit quiz" />}
           />
           <Route
             path="adaptation"
-            element={<PlaceholderPage title="Адаптация" />}
+            element={<PlaceholderPage title="Adaptation" />}
           />
         </Route>
         <Route path="play" element={<PlayLayout />}>
-          <Route index element={<PlaceholderPage title="Викторины" />} />
+          <Route index element={<PlaceholderPage title="Quizzes" />} />
           <Route
             path=":quizId"
-            element={<PlaceholderPage title="Прохождение викторины" />}
+            element={<PlaceholderPage title="Play quiz" />}
           />
           <Route
             path="attempts/:id"
-            element={<PlaceholderPage title="Результаты попытки" />}
+            element={<PlaceholderPage title="Attempt results" />}
           />
         </Route>
         <Route
@@ -40,8 +40,8 @@ export function AppRoutes() {
           element={
             <main className="mx-auto max-w-3xl px-4 py-8">
               <PlaceholderPage
-                title="Страница не найдена"
-                description="Выберите раздел в меню."
+                title="Page not found"
+                description="Choose a section from the menu."
               />
             </main>
           }

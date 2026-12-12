@@ -21,7 +21,7 @@ if (!string.IsNullOrWhiteSpace(app.Configuration.GetConnectionString("Postgres")
     }
     catch (Exception exception)
     {
-        app.Logger.LogCritical(exception, "Не удалось применить миграции PostgreSQL");
+        app.Logger.LogCritical(exception, "Failed to apply PostgreSQL migrations");
         throw;
     }
 }
