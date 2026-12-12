@@ -37,7 +37,7 @@ public sealed class GenerationTests(PostgresFixture fixture) : IClassFixture<Pos
             db.AddRange(topic, stale);
             await db.SaveChangesAsync();
         }
-        var model = new StubGenerator { Defect = "quote" };
+        var model = new StubGenerator { Defect = "multiple" };
         await using var app = fixture.CreateFactory().WithWebHostBuilder(builder => builder.UseSetting("Generation:MinTextLength", "1")
             .UseSetting("Llm:BaseUrl", "http://localhost/v1").UseSetting("Llm:Model", "test")
             .ConfigureServices(services => services.AddSingleton<IQuestionGenerator>(model).AddSingleton(new Random(17))));
@@ -47,10 +47,13 @@ public sealed class GenerationTests(PostgresFixture fixture) : IClassFixture<Pos
         Assert.Equal("Failed", failed.State);
         Assert.True(failed.Stage == "Validating", failed.Error);
         Assert.Equal(5, failed.CompletedQuizzes);
-        Assert.Contains("quote", failed.Error);
+        Assert.Contains("Quick Facts, question 1: The evidence quote", failed.Error);
+        Assert.Contains("Deep Dive, question 1: Incorrect mechanic or difficulty.", failed.Error);
         Assert.Empty(failed.Quizzes);
-        Assert.Equal(6, model.Requests.Count);
-        Assert.DoesNotContain("\"slot\":2", model.Requests.Last().UserPrompt);
+        var corrections = model.Requests.Skip(5).ToArray();
+        Assert.Equal(["QuickFacts", "DeepDive", "QuickFacts", "DeepDive"], corrections.Select(request => request.UserPrompt.Split('\n')[0].Trim().Split(' ')[1]));
+        Assert.All(corrections, request => Assert.DoesNotContain("\"slot\":2", request.UserPrompt));
+        model.Requests.Clear();
         model.Defect = null;
         var retry = await client.PostAsync(path + "/retry", null);
         Assert.Equal(HttpStatusCode.Accepted, retry.StatusCode);
@@ -58,7 +61,7 @@ public sealed class GenerationTests(PostgresFixture fixture) : IClassFixture<Pos
         var completed = await WaitAsync(client, path);
         Assert.Equal("Completed", completed.State);
         Assert.Equal(5, completed.Quizzes.Length);
-        Assert.Equal(11, model.Requests.Count);
+        Assert.Equal(5, model.Requests.Count);
         Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsync(path + "/retry", null)).StatusCode);
 
         await using var read = app.Services.CreateAsyncScope();
@@ -83,7 +86,71 @@ public sealed class GenerationTests(PostgresFixture fixture) : IClassFixture<Pos
         Assert.Equal("Generating", truncated.Stage);
         Assert.Equal(0, truncated.CompletedQuizzes);
         Assert.Contains("Llm__MaxTokens", truncated.Error);
-        Assert.Equal(12, model.Requests.Count);
+        Assert.Equal(6, model.Requests.Count);
+    }
+
+    /// <summary>
+    /// Проверяет настраиваемый лимит, сокращение набора вопросов и остановку при успехе
+    /// </summary>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    [InlineData(3)]
+    public async Task ResendsOnlyUnresolvedQuestions(int limit)
+    {
+        var (topic, _) = DomainFixture.CreateTopic();
+        await using var scope = fixture.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<QuizFactoryDbContext>();
+        db.Add(topic);
+        await db.SaveChangesAsync();
+        var model = new StubGenerator { Defect = "progressive" };
+        await using var app = fixture.CreateFactory().WithWebHostBuilder(builder => builder.UseSetting("Generation:MinTextLength", "1")
+            .UseSetting("Generation:MaxRegenerationRounds", limit.ToString(System.Globalization.CultureInfo.InvariantCulture))
+            .UseSetting("Llm:BaseUrl", "http://localhost/v1").UseSetting("Llm:Model", "test")
+            .ConfigureServices(services => services.AddSingleton<IQuestionGenerator>(model)));
+        using var client = app.CreateClient();
+        var response = await client.PostAsync($"/topics/{topic.Id}/generate", null);
+        Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
+        var job = await WaitAsync(client, response.Headers.Location!.ToString());
+
+        Assert.Equal(5, job.CompletedQuizzes);
+        Assert.Equal(5 + Math.Min(limit, 2), model.Requests.Count);
+        if (limit > 0)
+            Assert.Equal([1, 2], RequestedSlots(model.Requests[5]));
+        if (limit >= 2)
+        {
+            Assert.Equal([2], RequestedSlots(model.Requests[6]));
+            Assert.Equal("Completed", job.State);
+            Assert.Null(job.Error);
+            Assert.Equal(5, job.Quizzes.Length);
+            return;
+        }
+
+        Assert.Equal("Failed", job.State);
+        Assert.Equal("Validating", job.Stage);
+        Assert.Empty(job.Quizzes);
+        if (limit == 0)
+        {
+            Assert.Contains("Quick Facts, question 1: The evidence quote", job.Error);
+            Assert.Contains("Quick Facts, question 2: Incorrect mechanic or difficulty.", job.Error);
+        }
+        else
+        {
+            Assert.DoesNotContain("question 1", job.Error);
+            Assert.DoesNotContain("Incorrect mechanic or difficulty", job.Error);
+            Assert.Contains("Quick Facts, question 2: The evidence quote", job.Error);
+        }
+    }
+
+    /// <summary>
+    /// Читает номера позиций из запроса к модели
+    /// </summary>
+    private static int[] RequestedSlots(QuestionRequest request)
+    {
+        var line = request.UserPrompt.Split('\n').Single(value => value.StartsWith("SLOTS: ", StringComparison.Ordinal));
+        using var slots = JsonDocument.Parse(line["SLOTS: ".Length..]);
+        return slots.RootElement.EnumerateArray().Select(item => item.GetProperty("slot").GetInt32()).ToArray();
     }
 
     /// <summary>

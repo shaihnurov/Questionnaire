@@ -52,7 +52,17 @@ internal sealed class StubGenerator : IQuestionGenerator
             {
                 case "length": finish = "length"; break;
                 case "missing": first.Remove("evidenceQuote"); break;
+                case "multiple":
                 case "quote": first["evidenceQuote"] = "Altered"; break;
+                case "progressive":
+                    if (questions.Count == 6)
+                    {
+                        first["evidenceQuote"] = "Altered";
+                        questions[1]!["difficulty"] = 3;
+                    }
+                    else if (questions.Count == 2)
+                        questions[1]!["evidenceQuote"] = "Still incorrect";
+                    break;
                 case "duplicate": first["options"]![1]!["text"] = " alpha "; break;
                 case "mechanic": first["mechanic"] = "ImageReveal"; break;
                 case "leak":
@@ -67,6 +77,8 @@ internal sealed class StubGenerator : IQuestionGenerator
         }
         if (Defect == "image" && kind == "PictureGuess")
             first["imageNumber"] = 99;
+        if (Defect == "multiple" && kind == "DeepDive")
+            first["difficulty"] = 3;
         if (Defect == "repeated" && kind == "DeepDive")
             first["text"] = "QuickFacts question 1";
         var content = new JsonObject { ["questions"] = questions }.ToJsonString();

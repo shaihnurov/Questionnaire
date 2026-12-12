@@ -44,20 +44,28 @@ public sealed class GenerationPipeline(ITopicRepository topics, IQuizRepository 
         var drafts = contexts.ToDictionary(context => context.Kind, context => new QuizDraft(context));
         foreach (var context in contexts)
             drafts[context.Kind].Accept(responses[context.Kind], source, accepted);
-        foreach (var context in contexts)
+
+        var rejected = contexts.Where(context => drafts[context.Kind].Errors.Count > 0);
+        for (var round = 0; round < options.MaxRegenerationRounds && rejected.Any(); round++)
         {
-            var draft = drafts[context.Kind];
-            if (draft.Errors.Count == 0)
-                continue;
-            var correction = await RequestAsync(topic.Title, context, draft.Errors, accepted, token);
-            draft.Accept(correction, source, accepted);
-            if (draft.Errors.Count > 0)
+            foreach (var context in rejected)
             {
-                var error = draft.Errors.First();
-                var name = System.Text.RegularExpressions.Regex.Replace(context.Kind.ToString(), "(?<!^)[A-Z]", " $0");
-                throw new GenerationException($"{name}, question {error.Key} after regeneration: {error.Value}");
+                var draft = drafts[context.Kind];
+                var correction = await RequestAsync(topic.Title, context, draft.Errors, accepted, token);
+                draft.Accept(correction, source, accepted);
             }
         }
+
+        var reasons = new List<string>();
+        foreach (var context in rejected)
+        {
+            var name = System.Text.RegularExpressions.Regex.Replace(context.Kind.ToString(), "(?<!^)[A-Z]", " $0");
+            foreach (var error in drafts[context.Kind].Errors)
+                reasons.Add($"{name}, question {error.Key}: {error.Value}");
+        }
+        if (reasons.Count > 0)
+            throw new GenerationException(string.Join(" ", reasons));
+
         var batch = drafts.Values.Select(draft => draft.CreateQuiz(source, job.Id, random)).ToArray();
         job.Validated();
         await unit.SaveChangesAsync(token);
