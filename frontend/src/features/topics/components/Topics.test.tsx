@@ -1,9 +1,20 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react'
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppProviders } from '../../../app/AppProviders'
 import { AppRoutes } from '../../../app/AppRoutes'
-import { enqueue, getJob, type Job } from '../../generation/api/generation'
+import {
+  enqueue,
+  getGenerationStatus,
+  getJob,
+  type Job,
+} from '../../generation/api/generation'
 import {
   getTopic,
   listTopics,
@@ -13,7 +24,7 @@ import {
 } from '../api/topics'
 
 vi.mock('../../generation/api/generation', () => ({
-  getGenerationStatus: async () => ({ isConfigured: true, reason: null }),
+  getGenerationStatus: vi.fn(),
   enqueue: vi.fn(),
   getJob: vi.fn(),
 }))
@@ -107,6 +118,10 @@ function renderRoute(id?: string) {
 
 beforeEach(() => {
   vi.resetAllMocks()
+  vi.mocked(getGenerationStatus).mockResolvedValue({
+    isConfigured: true,
+    reason: null,
+  })
 })
 
 describe('Рейтинг тем', () => {
@@ -156,6 +171,45 @@ describe('Рейтинг тем', () => {
 })
 
 describe('Материалы темы', () => {
+  it.each([
+    { isConfigured: true, reason: null },
+    { isConfigured: false, reason: 'Configure Llm__Model.' },
+  ])(
+    'показывает список демо-квизов при isConfigured=$isConfigured',
+    async (status) => {
+      vi.mocked(getTopic).mockResolvedValue({
+        ...details,
+        topic: demo,
+        isEligible: true,
+        ineligibilityReason: null,
+      })
+      vi.mocked(getGenerationStatus).mockResolvedValue(status)
+      renderRoute(demo.id)
+
+      const generation = within(
+        await screen.findByRole('region', { name: 'Quiz generation' }),
+      )
+      const button = generation.getByRole('button', {
+        name: 'Generate 5 quizzes',
+      })
+      if (status.reason) {
+        expect(await generation.findByText(status.reason)).toBeVisible()
+        expect(button).toBeDisabled()
+      } else {
+        await waitFor(() => expect(button).toBeEnabled())
+      }
+      expect(
+        generation.getByText('Demo quizzes loaded from the bundled seed'),
+      ).toBeVisible()
+      expect(
+        generation.queryByText('No quizzes generated yet.'),
+      ).not.toBeInTheDocument()
+      expect(
+        screen.getByRole('link', { name: 'Picture Guess' }),
+      ).toHaveAttribute('href', '/editor/quizzes/quiz-picture')
+    },
+  )
+
   it('обновляет ссылки после частичной записи и после Retry', async () => {
     const quizzes = [
       'QuickFacts',

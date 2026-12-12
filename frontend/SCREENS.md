@@ -14,6 +14,8 @@ Two areas with separate layouts: **Editor** (`/editor/...`) and **Play** (`/play
 
 Интерфейс и ошибки отображаются на английском. Опрос активного задания идёт каждые две секунды. После обновления страницы состояние восстанавливается из latestGenerationJob.
 
+Если у темы есть квизы и нет задания генерации, рядом со списком квизов карточка генерации показывает «Demo quizzes loaded from the bundled seed».
+
 В Mixed Challenge по два вопроса каждой механики и каждого уровня сложности.
 
 Rules: topics, sources, media, questions and results must be visually distinct.

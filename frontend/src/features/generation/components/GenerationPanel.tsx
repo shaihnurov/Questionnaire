@@ -59,9 +59,16 @@ type Props = {
   eligible: boolean
   reason: string | null
   latest?: Job | null
+  hasQuizzes?: boolean
 }
 
-export function GenerationPanel({ topicId, eligible, reason, latest }: Props) {
+export function GenerationPanel({
+  topicId,
+  eligible,
+  reason,
+  latest,
+  hasQuizzes = false,
+}: Props) {
   const { job, status, start, polling, busy, submit } = useGeneration(
     topicId,
     latest,
@@ -107,7 +114,10 @@ export function GenerationPanel({ topicId, eligible, reason, latest }: Props) {
         {!start.isPending && (job?.state === 'Pending' || (busy && !job)) && (
           <p role="status">Queued</p>
         )}
-        {!job && !busy && !unavailable && !requestError && (
+        {hasQuizzes && !job && !busy && !start.data && (
+          <p>Demo quizzes loaded from the bundled seed</p>
+        )}
+        {!hasQuizzes && !job && !busy && !unavailable && !requestError && (
           <p>No quizzes generated yet.</p>
         )}
       </div>

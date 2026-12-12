@@ -16,6 +16,7 @@ export function TopicDetailsPage() {
             eligible={details.isEligible}
             reason={details.ineligibilityReason}
             latest={details.latestGenerationJob}
+            hasQuizzes={details.quizzes.length > 0}
           />
           <TopicQuizList quizzes={details.quizzes} />
         </>
