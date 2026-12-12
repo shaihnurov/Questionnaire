@@ -27,9 +27,12 @@ if (!string.IsNullOrWhiteSpace(app.Configuration.GetConnectionString("Postgres")
     try
     {
         await app.Services.MigrateDatabaseAsync(app.Lifetime.ApplicationStopping);
-        var path = Path.Combine(AppContext.BaseDirectory, DemoSeedStore.RelativePath);
-        await using var scope = app.Services.CreateAsyncScope();
-        await scope.ServiceProvider.GetRequiredService<DemoSeedStore>().ImportAsync(path, app.Lifetime.ApplicationStopping);
+        if (app.Configuration.GetValue("DemoSeed:Enabled", true))
+        {
+            var path = Path.Combine(AppContext.BaseDirectory, DemoSeedStore.RelativePath);
+            await using var scope = app.Services.CreateAsyncScope();
+            await scope.ServiceProvider.GetRequiredService<DemoSeedStore>().ImportAsync(path, app.Lifetime.ApplicationStopping);
+        }
     }
     catch (Exception exception)
     {

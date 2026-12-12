@@ -49,7 +49,7 @@ public sealed class PostgresFixture : IAsyncLifetime
     /// <summary>
     /// Создаёт новый хост на той же базе
     /// </summary>
-    public WebApplicationFactory<Program> CreateFactory() => new WebApplicationFactory<Program>()
+    public WebApplicationFactory<Program> CreateFactory() => new TestApiFactory()
         .WithWebHostBuilder(builder => builder.ConfigureAppConfiguration((_, config) =>
             config.AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:Postgres"] = _postgres.GetConnectionString() })));
 

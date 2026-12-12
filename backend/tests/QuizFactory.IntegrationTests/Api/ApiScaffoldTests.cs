@@ -2,7 +2,6 @@ using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
@@ -13,7 +12,7 @@ namespace QuizFactory.IntegrationTests.Api;
 /// <summary>
 /// Проверяет подключение HTTP-инфраструктуры
 /// </summary>
-public class ApiScaffoldTests(WebApplicationFactory<Program> factory) : IClassFixture<WebApplicationFactory<Program>>
+public class ApiScaffoldTests(TestApiFactory factory) : IClassFixture<TestApiFactory>
 {
     /// <summary>
     /// Возвращает 503, когда строка подключения не задана

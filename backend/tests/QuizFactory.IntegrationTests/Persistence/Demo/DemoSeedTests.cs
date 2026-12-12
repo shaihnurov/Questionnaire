@@ -1,6 +1,13 @@
+using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
+using QuizFactory.Application.Common.Interfaces;
+using QuizFactory.Application.Features.Topics;
 using QuizFactory.Domain.Entities;
 using QuizFactory.Domain.Enums;
 using QuizFactory.Persistence.Context;
@@ -43,6 +50,61 @@ public sealed class DemoSeedTests : IAsyncLifetime
         await _postgres.DisposeAsync();
         File.Delete(SeedPath);
         _directory.Delete();
+    }
+
+    /// <summary>
+    /// Проверяет явное включение импорта и обновление рейтинга существующей демотемы
+    /// </summary>
+    [Fact]
+    public async Task StartupSeedingIsOptInAndRefreshPreservesDemoQuizzes()
+    {
+        await using var empty = new TestApiFactory().WithWebHostBuilder(builder => builder.ConfigureAppConfiguration((_, config) =>
+            config.AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:Postgres"] = _postgres.GetConnectionString() })));
+        using var emptyClient = empty.CreateClient();
+        Assert.Empty((await emptyClient.GetFromJsonAsync<TopicSummaryDto[]>("/topics"))!);
+
+        await using var seeded = empty.WithWebHostBuilder(builder => builder.ConfigureAppConfiguration((_, config) =>
+            config.AddInMemoryCollection(new Dictionary<string, string?> { ["DemoSeed:Enabled"] = "true" })));
+        using var seededClient = seeded.CreateClient();
+        var originalTopic = Assert.Single((await seededClient.GetFromJsonAsync<TopicSummaryDto[]>("/topics"))!);
+        Assert.True(originalTopic.IsDemo);
+        var path = $"/topics/{originalTopic.Id}";
+        var original = Assert.IsType<TopicDetailsDto>(await seededClient.GetFromJsonAsync<TopicDetailsDto>(path));
+        Assert.Equal(5, original.Quizzes.Count);
+
+        await using var scope = seeded.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<QuizFactoryDbContext>();
+        var topic = await db.Set<Topic>().SingleAsync();
+        var pageId = Assert.IsType<long>(topic.WikipediaPageId);
+        var rankingDay = Assert.IsType<DateOnly>(topic.RankingDay).AddDays(1);
+        var ranking = new TopicRanking(rankingDay, [new RankedTopic(pageId, topic.Title, topic.SourceUrl!, topic.Summary, 1, 123, [])]);
+
+        await using var refreshing = seeded.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.AddSingleton<ITopicSource>(new RecordedDemoRanking(ranking))));
+        using var client = refreshing.CreateClient();
+        using var refresh = await client.PostAsync("/topics/refresh", null);
+        refresh.EnsureSuccessStatusCode();
+        var refreshedTopic = Assert.Single((await refresh.Content.ReadFromJsonAsync<TopicSummaryDto[]>())!);
+        Assert.Equal(originalTopic.Id, refreshedTopic.Id);
+        Assert.True(refreshedTopic.IsDemo);
+        Assert.Equal(123, refreshedTopic.Views);
+
+        var refreshed = Assert.IsType<TopicDetailsDto>(await client.GetFromJsonAsync<TopicDetailsDto>(path));
+        Assert.Equal(original.Snapshot?.Id, refreshed.Snapshot?.Id);
+        Assert.Equal(original.Quizzes.AsEnumerable(), refreshed.Quizzes);
+    }
+
+    /// <summary>
+    /// Возвращает записанное обновление рейтинга без сети
+    /// </summary>
+    private sealed class RecordedDemoRanking(TopicRanking ranking) : ITopicSource
+    {
+        /// <inheritdoc/>
+        public Task<TopicRanking> GetRankingAsync(CancellationToken cancellationToken) => Task.FromResult(ranking);
+
+        /// <inheritdoc/>
+        public Task<TopicMaterials> GetMaterialsAsync(long pageId, CancellationToken cancellationToken) =>
+            throw new InvalidOperationException("The existing demo snapshot should be reused.");
     }
 
     /// <summary>
