@@ -17,7 +17,7 @@ public static class QuestionPrompt
     /// <summary>
     /// Готовит запрос только для назначенных позиций
     /// </summary>
-    public static QuestionRequest Build(string title, string language, QuizContext context, Dictionary<int, QuestionRejection> errors, IEnumerable<string> accepted)
+    public static QuestionRequest Build(string title, string language, QuizContext context, Dictionary<int, QuestionRejection> errors, IEnumerable<AcceptedQuestion> accepted)
     {
         var objective = context.Kind switch
         {
@@ -29,6 +29,7 @@ public static class QuestionPrompt
         };
         var slots = context.Slots.Where(item => errors.Count == 0 || errors.ContainsKey(item.Slot));
         var reasons = errors.Select(pair => new { slot = pair.Key, reason = pair.Value.ModelReason ?? pair.Value.Message });
+        var acceptedQuestions = accepted.Select(item => new { quizKind = item.Kind.ToString(), item.Text, item.EvidenceQuote });
         var source = new
         {
             title,
@@ -41,7 +42,7 @@ public static class QuestionPrompt
             OBJECTIVE: {objective}
             SLOTS: {JsonSerializer.Serialize(slots, Json)}
             REJECTION_REASONS: {JsonSerializer.Serialize(reasons, Json)}
-            ACCEPTED_QUESTIONS: {JsonSerializer.Serialize(accepted, Json)}
+            ACCEPTED_QUESTIONS: {JsonSerializer.Serialize(acceptedQuestions, Json)}
 
             BEGIN_SOURCE_DATA_{nonce}
             {JsonSerializer.Serialize(source, Json)}
@@ -67,6 +68,8 @@ public static class QuestionPrompt
         6. Generate exactly one question for every requested slot.
         7. Preserve the slot number, mechanic and difficulty assigned by the server.
         8. Do not repeat a question from ACCEPTED_QUESTIONS or another requested slot.
+           Within this quiz, use a different evidence quote for each question,
+           including quotes already present in ACCEPTED_QUESTIONS for this QUIZ_KIND.
         9. If the correct answer is longer than 5 characters, do not include
            its text in a MultipleChoice or ImageReveal question, regardless of case.
         10. Do not output reasoning, analysis or commentary.
@@ -75,7 +78,7 @@ public static class QuestionPrompt
         - Write a question and exactly four distinct answer options.
         - Exactly one option must have isCorrect set to true.
         - Incorrect options must be plausible but clearly incorrect.
-        - Reference a fragmentNumber present in the supplied text fragments.
+        - Set fragmentNumber to the slot's assignedFragmentNumber.
         - Include a verbatim, continuous evidenceQuote from that fragment.
         - Preserve the original language, spelling, capitalization and punctuation
           of the evidence quote.
@@ -85,9 +88,9 @@ public static class QuestionPrompt
         - Follow the statementIsTrue value assigned to the slot.
         - When statementIsTrue is true, the statement must be supported
           by the evidence quote.
-        - When statementIsTrue is false, the statement must directly contradict
-          the original fact in the evidence quote.
-        - Reference a fragmentNumber present in the supplied text fragments.
+        - When statementIsTrue is false, change one key detail (name, number or date)
+          of the original fact in the evidence quote to make the statement false.
+        - Set fragmentNumber to the slot's assignedFragmentNumber.
         - Include the original fact as a verbatim, continuous evidenceQuote
           from that fragment.
         - Preserve the original language, spelling, capitalization and punctuation

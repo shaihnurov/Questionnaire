@@ -204,8 +204,8 @@ public sealed class Quiz : AggregateRoot
     /// <summary>
     /// Проверяет цитату с нормализацией только пробельных символов
     /// </summary>
-    public static bool ContainsQuote(string text, string quote) =>
-        !string.IsNullOrWhiteSpace(quote) && Normalize(text).Contains(Normalize(quote), StringComparison.Ordinal);
+    public static bool ContainsQuote(string text, string quote, StringComparison comparison = StringComparison.Ordinal) =>
+        !string.IsNullOrWhiteSpace(quote) && Normalize(text).Contains(Normalize(quote), comparison);
 
     /// <summary>
     /// Сводит пробельные последовательности к одному пробелу

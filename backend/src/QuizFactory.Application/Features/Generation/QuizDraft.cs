@@ -25,7 +25,7 @@ public sealed class QuizDraft(QuizContext context)
     /// <summary>
     /// Разбирает ответ и сохраняет только прошедшие проверку позиции
     /// </summary>
-    public void Accept(ModelResponse response, SourceSnapshot source, Dictionary<string, (QuizKind Kind, int Slot)> accepted)
+    public void Accept(ModelResponse response, SourceSnapshot source, Dictionary<string, AcceptedQuestion> accepted)
     {
         var requested = context.Slots.Where(item => !questions.ContainsKey(item.Slot)).ToArray();
         Errors.Clear();
@@ -42,7 +42,7 @@ public sealed class QuizDraft(QuizContext context)
                 var matches = items.Where(item => item.GetProperty("slot").GetInt32() == slot.Slot).ToArray();
                 if (matches.Length != 1)
                 {
-                    Errors[slot.Slot] = new("Missing or repeated slot.");
+                    Errors[slot.Slot] = new("missing_or_repeated_slot", "Missing or repeated slot.");
                     continue;
                 }
                 try
@@ -52,23 +52,35 @@ public sealed class QuizDraft(QuizContext context)
                     if (accepted.TryGetValue(question.Text, out var original))
                     {
                         var quiz = original.Kind == context.Kind ? "" : $" in {QuizContext.GetName(original.Kind)}";
-                        Errors[slot.Slot] = new($"duplicate of question {original.Slot}{quiz}.",
+                        Errors[slot.Slot] = new("duplicate_question", $"duplicate of question {original.Slot}{quiz}.",
                             $"Duplicate of slot {original.Slot}{quiz}: \"{question.Text}\". Write a question about a different fact from a different part of the material.");
                         continue;
                     }
-                    accepted.Add(question.Text, (context.Kind, slot.Slot));
+                    var sameQuote = questions.FirstOrDefault(pair => Quiz.ContainsQuote(pair.Value.EvidenceQuote, question.EvidenceQuote)
+                        && Quiz.ContainsQuote(question.EvidenceQuote, pair.Value.EvidenceQuote));
+                    if (sameQuote.Key != 0)
+                    {
+                        Errors[slot.Slot] = new("duplicate_evidence", $"Same evidence quote as question {sameQuote.Key}. Use a different sentence or fact.");
+                        continue;
+                    }
+                    accepted.Add(question.Text, new(context.Kind, slot.Slot, question.Text, question.EvidenceQuote));
                     questions.Add(slot.Slot, question);
                 }
                 catch (Exception ex) when (IsInputError(ex))
                 {
-                    Errors[slot.Slot] = new(ex is GenerationException or ArgumentException ? ex.Message : "Invalid question fields.");
+                    Errors[slot.Slot] = ex switch
+                    {
+                        GenerationException failure => new(failure.ReasonCode ?? "invalid_question_fields", failure.Message),
+                        ArgumentException => new("invalid_question_content", ex.Message),
+                        _ => new("invalid_question_fields", "Invalid question fields.")
+                    };
                 }
             }
         }
         catch (Exception ex) when (IsInputError(ex))
         {
             foreach (var slot in requested)
-                Errors[slot.Slot] = new(ex is GenerationException ? ex.Message : "Invalid JSON or response structure.");
+                Errors[slot.Slot] = new("invalid_response", ex is GenerationException ? ex.Message : "Invalid JSON or response structure.");
         }
     }
 
@@ -132,7 +144,7 @@ public sealed class QuizDraft(QuizContext context)
             Fields(item, [.. fields, "fragmentNumber", "evidenceQuote", "options"]);
 
         if (item.GetProperty("mechanic").GetString() != slot.Mechanic || item.GetProperty("difficulty").GetInt32() != slot.Difficulty)
-            throw new GenerationException("Incorrect mechanic or difficulty.");
+            throw new GenerationException("Incorrect mechanic or difficulty.", "wrong_mechanic_or_difficulty");
         var text = Text(item, "text");
         Guid fragmentId;
         Guid? imageId = null;
@@ -140,7 +152,7 @@ public sealed class QuizDraft(QuizContext context)
         if (slot.ImageNumber is int number)
         {
             if (item.GetProperty("imageNumber").GetInt32() != number)
-                throw new GenerationException("The image does not match the assigned slot.");
+                throw new GenerationException("The image does not match the assigned slot.", "wrong_image");
             var image = context.Images.Single(entry => entry.Number == number);
             imageId = image.Image.Id;
             fragmentId = image.FragmentId;
@@ -149,11 +161,15 @@ public sealed class QuizDraft(QuizContext context)
         else
         {
             var fragmentNumber = item.GetProperty("fragmentNumber").GetInt32();
-            var fragment = context.Fragments.SingleOrDefault(entry => entry.Number == fragmentNumber)
-                ?? throw new GenerationException("Unknown source fragment.");
+            if (fragmentNumber != slot.AssignedFragmentNumber)
+                throw new GenerationException($"Use assignedFragmentNumber {slot.AssignedFragmentNumber} as fragmentNumber.", "wrong_fragment");
+            var fragment = context.Fragments.Single(entry => entry.Number == fragmentNumber);
             quote = Text(item, "evidenceQuote");
             if (!Quiz.ContainsQuote(fragment.Text, quote))
-                throw new GenerationException($"The evidence quote was not found in fragment {fragmentNumber}.");
+                throw new GenerationException($"The evidence quote was not found in fragment {fragmentNumber}.", "evidence_not_found");
+            if (slot.StatementIsTrue == false && (Quiz.ContainsQuote(text, quote, StringComparison.OrdinalIgnoreCase)
+                || Quiz.ContainsQuote(quote, text, StringComparison.OrdinalIgnoreCase)))
+                throw new GenerationException("The false statement must change one key detail (name, number or date) of the original fact.", "false_statement_copies_evidence");
             fragmentId = fragment.Id;
         }
         ImmutableArray<AnswerOption> options = slot.StatementIsTrue is bool truth

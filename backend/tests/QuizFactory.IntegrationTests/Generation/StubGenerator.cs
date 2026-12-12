@@ -2,6 +2,9 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using QuizFactory.Application.Common.Interfaces;
 using QuizFactory.Application.Features.Generation;
+using QuizFactory.Domain.Entities;
+using QuizFactory.Domain.ValueObjects;
+using QuizFactory.Tests.Domain;
 
 namespace QuizFactory.IntegrationTests.Generation;
 
@@ -20,6 +23,18 @@ internal sealed class StubGenerator : IQuestionGenerator
     /// </summary>
     public List<QuestionRequest> Requests { get; } = [];
 
+    /// <summary>
+    /// Готовит разные цитаты для всех окон статьи и изображений
+    /// </summary>
+    public static (Topic Topic, SourceSnapshot Source) CreateTopic()
+    {
+        var (topic, original) = DomainFixture.CreateTopic();
+        var fragments = Enumerable.Range(1, 48).Select(i => new SourceFragment(Guid.NewGuid(), i,
+            $"Record {i:D2} describes a distinct event. The account includes two sentences."));
+        var images = original.Images.Select((image, index) => image with { Description = $"Image description {index + 1}" });
+        return (topic, topic.AddSnapshot(original.Url, original.RetrievedAt.AddSeconds(1), fragments, images));
+    }
+
     /// <inheritdoc/>
     public Task<ModelResponse> GenerateAsync(QuestionRequest request, CancellationToken cancellationToken)
     {
@@ -36,7 +51,9 @@ internal sealed class StubGenerator : IQuestionGenerator
             item["text"] = $"{kind} question {item["slot"]}";
             if (!item.ContainsKey("imageNumber"))
             {
-                var fragment = source["fragments"]![0]!;
+                var assigned = (int)item["assignedFragmentNumber"]!;
+                item.Remove("assignedFragmentNumber");
+                var fragment = source["fragments"]!.AsArray().Single(entry => (int)entry!["number"]! == assigned)!;
                 item["fragmentNumber"] = fragment["number"]!.DeepClone();
                 item["evidenceQuote"] = fragment["text"]!.ToString();
             }
@@ -54,6 +71,10 @@ internal sealed class StubGenerator : IQuestionGenerator
                 case "missing": first.Remove("evidenceQuote"); break;
                 case "multiple":
                 case "quote": first["evidenceQuote"] = "Altered"; break;
+                case "fragment":
+                    first["fragmentNumber"] = questions[1]!["fragmentNumber"]!.DeepClone();
+                    first["evidenceQuote"] = questions[1]!["evidenceQuote"]!.DeepClone();
+                    break;
                 case "progressive":
                     if (questions.Count == 6)
                     {

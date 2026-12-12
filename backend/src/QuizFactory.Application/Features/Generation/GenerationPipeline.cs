@@ -15,7 +15,7 @@ public sealed class GenerationPipeline(ITopicRepository topics, IQuizRepository 
     /// <summary>
     /// Сохраняет переходы этапов и атомарно фиксирует результат
     /// </summary>
-    public async Task RunAsync(GenerationJob job, CancellationToken token)
+    public async Task RunAsync(GenerationJob job, Action<QuizKind, int, string> reportValidation, CancellationToken token)
     {
         job.Start();
         await unit.SaveChangesAsync(token);
@@ -31,10 +31,10 @@ public sealed class GenerationPipeline(ITopicRepository topics, IQuizRepository 
         await unit.SaveChangesAsync(token);
 
         var responses = new Dictionary<QuizKind, ModelResponse>();
-        var accepted = new Dictionary<string, (QuizKind Kind, int Slot)>(StringComparer.Ordinal);
+        var accepted = new Dictionary<string, AcceptedQuestion>(StringComparer.Ordinal);
         foreach (var context in contexts)
         {
-            responses[context.Kind] = await RequestAsync(topic.Title, context, [], accepted.Keys, token);
+            responses[context.Kind] = await RequestAsync(topic.Title, context, [], [], token);
             job.RecordQuiz();
             await unit.SaveChangesAsync(token);
         }
@@ -43,7 +43,11 @@ public sealed class GenerationPipeline(ITopicRepository topics, IQuizRepository 
 
         var drafts = contexts.ToDictionary(context => context.Kind, context => new QuizDraft(context));
         foreach (var context in contexts)
-            drafts[context.Kind].Accept(responses[context.Kind], source, accepted);
+        {
+            var draft = drafts[context.Kind];
+            draft.Accept(responses[context.Kind], source, accepted);
+            ReportValidation(context.Kind, 0, draft);
+        }
 
         var rejected = contexts.Where(context => drafts[context.Kind].Errors.Count > 0);
         for (var round = 0; round < options.MaxRegenerationRounds && rejected.Any(); round++)
@@ -51,8 +55,9 @@ public sealed class GenerationPipeline(ITopicRepository topics, IQuizRepository 
             foreach (var context in rejected)
             {
                 var draft = drafts[context.Kind];
-                var correction = await RequestAsync(topic.Title, context, draft.Errors, accepted.Keys, token);
+                var correction = await RequestAsync(topic.Title, context, draft.Errors, accepted.Values, token);
                 draft.Accept(correction, source, accepted);
+                ReportValidation(context.Kind, round + 1, draft);
             }
         }
 
@@ -74,12 +79,18 @@ public sealed class GenerationPipeline(ITopicRepository topics, IQuizRepository 
             quizzes.Add(quiz);
         job.Complete(source, batch);
         await unit.SaveChangesAsync(token);
+
+        void ReportValidation(QuizKind kind, int round, QuizDraft draft)
+        {
+            var rejected = string.Join(", ", draft.Errors.OrderBy(item => item.Key).Select(item => $"{item.Key}={item.Value.Code}"));
+            reportValidation(kind, round, rejected);
+        }
     }
 
     /// <summary>
     /// Проверяет завершение до разбора и до увеличения прогресса
     /// </summary>
-    private async Task<ModelResponse> RequestAsync(string title, QuizContext context, Dictionary<int, QuestionRejection> errors, IEnumerable<string> accepted,
+    private async Task<ModelResponse> RequestAsync(string title, QuizContext context, Dictionary<int, QuestionRejection> errors, IEnumerable<AcceptedQuestion> accepted,
         CancellationToken token)
     {
         var request = QuestionPrompt.Build(title, options.Language, context, errors, accepted);

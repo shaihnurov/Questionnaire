@@ -1,14 +1,17 @@
+using System.Collections.Concurrent;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using Microsoft.EntityFrameworkCore;
 using QuizFactory.Application.Common.Interfaces;
 using QuizFactory.Application.Features.Generation;
 using QuizFactory.Domain.Entities;
 using QuizFactory.Domain.Enums;
 using QuizFactory.Domain.ValueObjects;
+using QuizFactory.Infrastructure.Generation;
 using QuizFactory.IntegrationTests.Persistence.Context;
 using QuizFactory.Persistence.Context;
 using QuizFactory.Tests.Domain;
@@ -26,7 +29,7 @@ public sealed class GenerationTests(PostgresFixture fixture) : IClassFixture<Pos
     [Fact]
     public async Task RecoversAndRetriesWithProgress()
     {
-        var (topic, source) = DomainFixture.CreateTopic();
+        var (topic, source) = StubGenerator.CreateTopic();
         var stale = new GenerationJob(topic.Id);
         stale.Start();
         stale.SourcesFetched(source);
@@ -99,16 +102,17 @@ public sealed class GenerationTests(PostgresFixture fixture) : IClassFixture<Pos
     [InlineData(3)]
     public async Task ResendsOnlyUnresolvedQuestions(int limit)
     {
-        var (topic, _) = DomainFixture.CreateTopic();
+        var (topic, _) = StubGenerator.CreateTopic();
         await using var scope = fixture.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<QuizFactoryDbContext>();
         db.Add(topic);
         await db.SaveChangesAsync();
         var model = new StubGenerator { Defect = "progressive" };
+        var log = new ValidationLog();
         await using var app = fixture.CreateFactory().WithWebHostBuilder(builder => builder.UseSetting("Generation:MinTextLength", "1")
             .UseSetting("Generation:MaxRegenerationRounds", limit.ToString(System.Globalization.CultureInfo.InvariantCulture))
             .UseSetting("Llm:BaseUrl", "http://localhost/v1").UseSetting("Llm:Model", "test")
-            .ConfigureServices(services => services.AddSingleton<IQuestionGenerator>(model)));
+            .ConfigureServices(services => services.AddSingleton<IQuestionGenerator>(model).AddSingleton<ILogger<GenerationWorker>>(log)));
         using var client = app.CreateClient();
         var response = await client.PostAsync($"/topics/{topic.Id}/generate", null);
         Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
@@ -116,18 +120,30 @@ public sealed class GenerationTests(PostgresFixture fixture) : IClassFixture<Pos
 
         Assert.Equal(5, job.CompletedQuizzes);
         Assert.Equal(5 + Math.Min(limit, 2), model.Requests.Count);
+        var validationLogs = log.Messages.Where(entry => entry.Message.Contains("rejected slots", StringComparison.Ordinal)).ToArray();
+        Assert.Equal(5 + Math.Min(limit, 2), validationLogs.Length);
+        Assert.All(validationLogs, entry =>
+        {
+            Assert.Equal(LogLevel.Information, entry.Level);
+            Assert.Matches(@"^Generation job [0-9a-f-]+, quiz \w+, round \d+: rejected slots \[(?:\d+=\w+(?:, \d+=\w+)*)?\]$", entry.Message);
+        });
+        Assert.EndsWith("quiz QuickFacts, round 0: rejected slots [1=evidence_not_found, 2=wrong_mechanic_or_difficulty]", validationLogs[0].Message);
+        if (limit > 0)
+            Assert.EndsWith("quiz QuickFacts, round 1: rejected slots [2=duplicate_question]", validationLogs[5].Message);
+        if (limit >= 2)
+            Assert.EndsWith("quiz QuickFacts, round 2: rejected slots []", validationLogs[6].Message);
         var allTexts = Enum.GetValues<QuizKind>().SelectMany(kind => Enumerable.Range(1, 6).Select(slot => $"{kind} question {slot}"));
         if (limit > 0)
         {
             Assert.Equal([1, 2], RequestedSlots(model.Requests[5]));
-            var accepted = PromptField(model.Requests[5], "ACCEPTED_QUESTIONS").Deserialize<string[]>()!;
+            var accepted = AcceptedTexts(model.Requests[5]);
             Assert.Equal(allTexts.Except(["QuickFacts question 1", "QuickFacts question 2"]).Order(), accepted.Order());
         }
         if (limit >= 2)
         {
             var correction = model.Requests[6];
             Assert.Equal([2], RequestedSlots(correction));
-            var accepted = PromptField(correction, "ACCEPTED_QUESTIONS").Deserialize<string[]>()!;
+            var accepted = AcceptedTexts(correction);
             Assert.Equal(allTexts.Except(["QuickFacts question 2"]).Order(), accepted.Order());
             var rejection = Assert.Single(PromptField(correction, "REJECTION_REASONS").EnumerateArray());
             Assert.Equal(2, rejection.GetProperty("slot").GetInt32());
@@ -159,6 +175,15 @@ public sealed class GenerationTests(PostgresFixture fixture) : IClassFixture<Pos
     private static int[] RequestedSlots(QuestionRequest request) => PromptField(request, "SLOTS").EnumerateArray().Select(item => item.GetProperty("slot").GetInt32()).ToArray();
 
     /// <summary>
+    /// Проверяет наличие цитат и читает тексты принятых вопросов из запроса
+    /// </summary>
+    private static string[] AcceptedTexts(QuestionRequest request) => [.. PromptField(request, "ACCEPTED_QUESTIONS").EnumerateArray().Select(item =>
+    {
+        Assert.False(string.IsNullOrWhiteSpace(item.GetProperty("evidenceQuote").GetString()));
+        return item.GetProperty("text").GetString()!;
+    })];
+
+    /// <summary>
     /// Читает поле JSON из запроса к модели
     /// </summary>
     private static JsonElement PromptField(QuestionRequest request, string name)
@@ -174,7 +199,7 @@ public sealed class GenerationTests(PostgresFixture fixture) : IClassFixture<Pos
     [Fact]
     public async Task RollsBackEntireBatch()
     {
-        var (topic, _) = DomainFixture.CreateTopic();
+        var (topic, _) = StubGenerator.CreateTopic();
         await using var scope = fixture.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<QuizFactoryDbContext>();
         db.Add(topic);
@@ -215,7 +240,7 @@ public sealed class GenerationTests(PostgresFixture fixture) : IClassFixture<Pos
     [Fact]
     public async Task StartsWithoutModel()
     {
-        await using var app = fixture.CreateFactory();
+        await using var app = fixture.CreateFactory().WithWebHostBuilder(builder => builder.UseSetting("Llm:Model", ""));
         using var client = app.CreateClient();
         Assert.False((await client.GetFromJsonAsync<GenerationStatusDto>("/generation/status"))!.IsConfigured);
         var (topic, _) = DomainFixture.CreateTopic();
@@ -224,5 +249,26 @@ public sealed class GenerationTests(PostgresFixture fixture) : IClassFixture<Pos
         db.Add(topic);
         await db.SaveChangesAsync();
         Assert.Equal(HttpStatusCode.ServiceUnavailable, (await client.PostAsync($"/topics/{topic.Id}/generate", null)).StatusCode);
+    }
+
+    /// <summary>
+    /// Собирает события проверки из обработчика заданий
+    /// </summary>
+    private sealed class ValidationLog : ILogger<GenerationWorker>
+    {
+        /// <summary>
+        /// Уровень и отформатированный текст каждого события
+        /// </summary>
+        public ConcurrentQueue<(LogLevel Level, string Message)> Messages { get; } = new();
+
+        /// <inheritdoc/>
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        /// <inheritdoc/>
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        /// <inheritdoc/>
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
+            Messages.Enqueue((logLevel, formatter(state, exception)));
     }
 }

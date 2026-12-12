@@ -40,7 +40,7 @@ public sealed record QuizContext(QuizKind Kind, SourceFragment[] Fragments, Imag
         var images = chosen.Select((item, index) => MatchImage(source, item, index + 1, excerptLength)).ToArray();
         var available = (int)remaining - images.Sum(image => image.FragmentExcerpt.Length);
         SourceFragment[] fragments = kind == QuizKind.PictureGuess ? [] : Window(source, kind, length, available);
-        var slots = AssignSlots(kind, images.Length, random);
+        var slots = AssignSlots(kind, images.Length, fragments, random);
         return new QuizContext(kind, fragments, images, slots);
     }
 
@@ -119,15 +119,17 @@ public sealed record QuizContext(QuizKind Kind, SourceFragment[] Fragments, Imag
     }
 
     /// <summary>
-    /// Задаёт баланс механик, истинности и сложности
+    /// Задаёт баланс механик, истинности и сложности и распределяет текстовые фрагменты
     /// </summary>
-    private static QuestionSlot[] AssignSlots(QuizKind kind, int images, Random random)
+    private static QuestionSlot[] AssignSlots(QuizKind kind, int images, SourceFragment[] fragments, Random random)
     {
         var count = kind == QuizKind.PictureGuess ? images : 6;
         bool[] truths = kind == QuizKind.TrueOrFalse ? [true, true, true, false, false, false] : [true, false];
         random.Shuffle(truths);
         var statement = 0;
         var image = 0;
+        var textSlot = 0;
+        var textCount = kind == QuizKind.MixedChallenge ? 4 : count;
         Mechanic[] mixed = [Mechanic.MultipleChoice, Mechanic.TrueFalse, Mechanic.ImageReveal];
         return Enumerable.Range(0, count).Select(i =>
         {
@@ -139,8 +141,17 @@ public sealed record QuizContext(QuizKind Kind, SourceFragment[] Fragments, Imag
                 _ => Mechanic.MultipleChoice
             };
             var difficulty = count == 6 ? i / 2 + 1 : i % 3 + 1;
+            int? fragmentNumber = null;
+            if (mechanic != Mechanic.ImageReveal)
+            {
+                var index = fragments.Length >= textCount
+                    ? (int)((long)textSlot * fragments.Length / textCount)
+                    : textSlot % fragments.Length;
+                fragmentNumber = fragments[index].Number;
+                textSlot++;
+            }
             return new QuestionSlot(i + 1, mechanic.ToString(), difficulty, mechanic == Mechanic.ImageReveal ? ++image : null,
-                mechanic == Mechanic.TrueFalse ? truths[statement++] : null);
+                mechanic == Mechanic.TrueFalse ? truths[statement++] : null, fragmentNumber);
         }).ToArray();
     }
 }

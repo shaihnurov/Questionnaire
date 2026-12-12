@@ -60,7 +60,7 @@ public sealed class SourceSnapshot
 
         if (!IsWebUrl(url) || retrievedAt == default)
             throw new ArgumentException("A snapshot needs an article URL and retrieval time.");
-        if (Fragments.IsEmpty || Fragments.Any(item => item.Id == Guid.Empty || item.Number <= 0 || string.IsNullOrWhiteSpace(item.Text)) ||
+        if (Fragments.Any(item => item.Id == Guid.Empty || item.Number <= 0 || string.IsNullOrWhiteSpace(item.Text)) ||
             Fragments.DistinctBy(item => item.Id).Count() != Fragments.Length || Fragments.DistinctBy(item => item.Number).Count() != Fragments.Length)
             throw new ArgumentException("Fragments require text, a unique ID and a unique positive number.", nameof(fragments));
         if (Images.Any(item => item.Id == Guid.Empty || !IsWebUrl(item.Url) || !IsWebUrl(item.FilePage) ||

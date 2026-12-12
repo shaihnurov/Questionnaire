@@ -36,7 +36,9 @@ public sealed class GenerationWorker(IServiceScopeFactory scopes, ILogger<Genera
                 {
                     try
                     {
-                        await services.GetRequiredService<GenerationPipeline>().RunAsync(job, stoppingToken);
+                        await services.GetRequiredService<GenerationPipeline>().RunAsync(job, (kind, round, rejected) =>
+                            logger.LogInformation("Generation job {JobId}, quiz {QuizKind}, round {Round}: rejected slots [{RejectedSlots}]",
+                                job.Id, kind, round, rejected), stoppingToken);
                     }
                     catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
                     {

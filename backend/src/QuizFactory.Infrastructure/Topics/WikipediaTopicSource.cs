@@ -100,7 +100,7 @@ public sealed partial class WikipediaTopicSource(HttpClient client, TimeProvider
     private async Task<TopicMaterials> LoadMaterialsAsync(long pageId, CancellationToken cancellationToken)
     {
         var request = FormattableString.Invariant(
-            $"{ActionApi}&pageids={pageId}&redirects=1&prop=extracts%7Cinfo%7Cimages&explaintext=1&exsectionformat=plain&imlimit=100");
+            $"{ActionApi}&pageids={pageId}&redirects=1&prop=extracts%7Cinfo%7Cimages&imlimit=100");
         var titles = new HashSet<string>(StringComparer.Ordinal);
         string? extract = null;
         long? revision = null;
@@ -124,11 +124,42 @@ public sealed partial class WikipediaTopicSource(HttpClient client, TimeProvider
         if (string.IsNullOrWhiteSpace(extract) || revision is not > 0)
             throw new TopicSourceException("Wikipedia did not return the full article.");
 
-        var fragments = ParagraphBreak().Split(extract).Select(item => item.Trim()).Where(item => item.Length > 0)
+        var fragments = ReadProse(extract)
             .Select((item, index) => new SourceFragment(Guid.NewGuid(), index + 1, item)).ToArray();
         var images = await LoadImagesAsync(titles, cancellationToken);
         var url = new Uri(FormattableString.Invariant($"https://en.wikipedia.org/wiki/Special:PermanentLink/{revision}"));
         return new TopicMaterials(url, clock.GetUtcNow(), fragments, images);
+    }
+
+    /// <summary>
+    /// Извлекает абзацы, пропуская заголовки и служебные разделы со всеми подразделами
+    /// </summary>
+    private static IEnumerable<string> ReadProse(string extract)
+    {
+        string[] excluded = ["Notes", "References", "External links", "See also", "Further reading"];
+        var skippedContainers = 0;
+        var excludedLevel = int.MaxValue;
+        foreach (Match element in ProseElement().Matches(extract))
+        {
+            if (element.Groups["container"].Success)
+            {
+                skippedContainers = element.Groups["close"].Success ? Math.Max(0, skippedContainers - 1) : skippedContainers + 1;
+                continue;
+            }
+            if (skippedContainers > 0 || !element.Groups["block"].Success)
+                continue;
+
+            var tag = element.Groups["block"].Value;
+            var text = PlainText(element.Groups["text"].Value);
+            if (tag.Length == 2)
+            {
+                var level = tag[1] - '0';
+                if (level <= excludedLevel)
+                    excludedLevel = excluded.Contains(text, StringComparer.OrdinalIgnoreCase) ? level : int.MaxValue;
+            }
+            else if (excludedLevel == int.MaxValue && text.Length >= 60 && !text.EndsWith(':'))
+                yield return text;
+        }
     }
 
     /// <summary>
@@ -329,10 +360,11 @@ public sealed partial class WikipediaTopicSource(HttpClient client, TimeProvider
     private static string PlainText(string html) => WebUtility.HtmlDecode(HtmlTag().Replace(html, "")).Trim();
 
     /// <summary>
-    /// Находит границы абзацев
+    /// Распознаёт абзацы, заголовки и границы списков и таблиц в HTML-выдаче TextExtracts
     /// </summary>
-    [GeneratedRegex(@"\r?\n(?:[^\S\r\n]*\r?\n)+", RegexOptions.CultureInvariant)]
-    private static partial Regex ParagraphBreak();
+    [GeneratedRegex(@"<!--.*?-->|<(?<close>/)?(?<container>table|ul|ol|dl)(?=[\s>])[^>]*>|<(?<block>p|h[1-6])(?=[\s>])[^>]*>(?<text>.*?)</\k<block>\s*>",
+        RegexOptions.Singleline | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex ProseElement();
 
     /// <summary>
     /// Распознаёт идентификаторы свободных лицензий Creative Commons
