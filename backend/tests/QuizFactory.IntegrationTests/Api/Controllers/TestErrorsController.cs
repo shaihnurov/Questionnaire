@@ -1,6 +1,7 @@
 using FluentValidation;
 using FluentValidation.Results;
 using Microsoft.AspNetCore.Mvc;
+using QuizFactory.Domain.Exceptions;
 
 namespace QuizFactory.IntegrationTests.Api.Controllers;
 
@@ -22,4 +23,10 @@ public class TestErrorsController : ControllerBase
     /// </summary>
     [HttpGet("unexpected")]
     public IActionResult Unexpected() => throw new InvalidOperationException("Ошибка для теста.");
+
+    /// <summary>
+    /// Имитирует отказ в готовности из-за количества вопросов
+    /// </summary>
+    [HttpGet("quiz-readiness")]
+    public IActionResult QuizReadiness() => throw new InsufficientEnabledQuestionsException(4, 3);
 }

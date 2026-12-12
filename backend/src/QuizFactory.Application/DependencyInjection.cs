@@ -15,6 +15,7 @@ public static class DependencyInjection
     public static IServiceCollection AddApplication(this IServiceCollection services)
     {
         services.AddScoped<Features.Generation.GenerationQueue>();
+        services.AddScoped<Features.Quizzes.QuizEditor>();
         var assembly = typeof(DependencyInjection).Assembly;
         services.AddValidatorsFromAssembly(assembly, includeInternalTypes: true);
         services.AddMediatR(configuration =>

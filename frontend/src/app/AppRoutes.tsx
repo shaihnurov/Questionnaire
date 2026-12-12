@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes } from 'react-router'
 import { PlaceholderPage } from '../pages/PlaceholderPage'
+import { QuizEditorPage } from '../pages/QuizEditorPage'
 import { TopicDetailsPage } from '../pages/TopicDetailsPage'
 import { TopicsPage } from '../pages/TopicsPage'
 import { AppLayout } from './layouts/AppLayout'
@@ -15,10 +16,7 @@ export function AppRoutes() {
           <Route index element={<Navigate to="topics" replace />} />
           <Route path="topics" element={<TopicsPage />} />
           <Route path="topics/:id" element={<TopicDetailsPage />} />
-          <Route
-            path="quizzes/:id"
-            element={<PlaceholderPage title="Edit quiz" />}
-          />
+          <Route path="quizzes/:id" element={<QuizEditorPage />} />
           <Route
             path="adaptation"
             element={<PlaceholderPage title="Adaptation" />}

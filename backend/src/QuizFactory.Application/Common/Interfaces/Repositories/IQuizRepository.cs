@@ -1,3 +1,4 @@
+using QuizFactory.Application.Features.Quizzes;
 using QuizFactory.Domain.Entities;
 
 namespace QuizFactory.Application.Common.Interfaces.Repositories;
@@ -16,6 +17,26 @@ public interface IQuizRepository
     /// Загружает викторины темы для изменения
     /// </summary>
     Task<IReadOnlyList<Quiz>> GetByTopicAsync(Guid topicId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Читает викторину для редактора с исходной ревизией статьи
+    /// </summary>
+    Task<QuizDetailsDto?> ReadEditorQuizAsync(Guid id, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Читает список викторин темы для редактора
+    /// </summary>
+    Task<IReadOnlyList<QuizSummaryDto>> ListEditorQuizzesAsync(Guid topicId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Читает исходный снимок викторины для проверки правки
+    /// </summary>
+    Task<SourceSnapshot?> GetSourceSnapshotAsync(Guid topicId, Guid snapshotId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Сохраняет правку и возвращает false при конфликте версий
+    /// </summary>
+    Task<bool> SaveEditorChangesAsync(CancellationToken cancellationToken);
 
     /// <summary>
     /// Добавляет викторину в текущую единицу работы

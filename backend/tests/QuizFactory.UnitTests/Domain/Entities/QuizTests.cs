@@ -1,5 +1,6 @@
 using QuizFactory.Domain.Entities;
 using QuizFactory.Domain.Enums;
+using QuizFactory.Domain.Exceptions;
 using QuizFactory.Domain.ValueObjects;
 using QuizFactory.Tests.Domain;
 
@@ -38,7 +39,9 @@ public sealed class QuizTests
         Assert.False(question.IsEnabled);
         foreach (var other in quiz.Questions.Skip(1).Take(2))
             quiz.SetQuestionEnabled(other.Id, false);
-        Assert.Throws<InvalidOperationException>(quiz.MarkReady);
+        var insufficient = Assert.Throws<InsufficientEnabledQuestionsException>(quiz.MarkReady);
+        Assert.Equal(4, insufficient.RequiredEnabledQuestions);
+        Assert.Equal(3, insufficient.EnabledQuestions);
     }
 
     /// <summary>
@@ -48,6 +51,12 @@ public sealed class QuizTests
     [InlineData("evidence")]
     [InlineData("duplicate")]
     [InlineData("answers")]
+    [InlineData("no_correct_answer")]
+    [InlineData("option_count")]
+    [InlineData("empty_option")]
+    [InlineData("empty_text")]
+    [InlineData("duplicate_words")]
+    [InlineData("fragment")]
     [InlineData("difficulty")]
     [InlineData("image")]
     [InlineData("mechanic")]
@@ -62,6 +71,12 @@ public sealed class QuizTests
             "evidence" => original with { EvidenceQuote = "выдуманная цитата" },
             "duplicate" => original with { Options = original.Options.SetItem(1, new AnswerOption(" a ", false)) },
             "answers" => original with { Options = original.Options.SetItem(1, new AnswerOption("B", true)) },
+            "no_correct_answer" => original with { Options = original.Options.SetItem(0, new AnswerOption("A", false)) },
+            "option_count" => original with { Options = original.Options.RemoveAt(0) },
+            "empty_option" => original with { Options = original.Options.SetItem(1, new AnswerOption("  ", false)) },
+            "empty_text" => original with { Text = "  " },
+            "duplicate_words" => original with { Options = [new("Red fox", true), new("fox red", false), new("C", false), new("D", false)] },
+            "fragment" => original with { FragmentId = Guid.NewGuid() },
             "difficulty" => original with { Difficulty = 3 },
             "image" => original with { ImageId = Guid.NewGuid() },
             "mechanic" => original with { Mechanic = Mechanic.ImageReveal, ImageId = source.Images[0].Id },
@@ -71,6 +86,51 @@ public sealed class QuizTests
         Assert.Throws<ArgumentException>(() => quiz.EditQuestion(question.Id, source, invalid));
         Assert.Same(original, question.Content);
         Assert.Equal(0, quiz.Version);
+    }
+
+    /// <summary>
+    /// Проверяет, что готовность увеличивает версию ровно один раз
+    /// </summary>
+    [Fact]
+    public void MarkingReadyIncrementsVersionOnlyOnTransition()
+    {
+        var (_, source) = DomainFixture.CreateTopic();
+        var quiz = DomainFixture.CreateQuiz(source);
+        var initialVersion = quiz.Version;
+
+        quiz.MarkReady();
+        Assert.Equal(QuizStatus.ReadyForPublication, quiz.Status);
+        Assert.Equal(initialVersion + 1, quiz.Version);
+
+        quiz.MarkReady();
+        Assert.Equal(initialVersion + 1, quiz.Version);
+    }
+
+    /// <summary>
+    /// Разрешает сменить правильный ответ одного утверждения, сохраняя подписи и порядок
+    /// </summary>
+    [Fact]
+    public void EditsTrueFalseWithoutRebalancingThePool()
+    {
+        var (_, source) = DomainFixture.CreateTopic();
+        var quiz = DomainFixture.CreateQuiz(source, QuizKind.TrueOrFalse);
+        var question = quiz.Questions.First();
+        var original = question.Content;
+        var changed = original with { Options = [new("True", false), new("False", true)] };
+
+        Assert.Throws<ArgumentException>(() => quiz.EditQuestion(question.Id, source, changed with { Options = [new("Yes", false), new("False", true)] }));
+        Assert.Throws<ArgumentException>(() => quiz.EditQuestion(question.Id, source, changed with { Options = [new("False", true), new("True", false)] }));
+        Assert.Equal(0, quiz.Version);
+
+        quiz.EditQuestion(question.Id, source, changed);
+        Assert.Equal(changed, question.Content);
+        Assert.Equal(2, quiz.Questions.Count(item => item.Content.Options[0].IsCorrect));
+        Assert.Equal(QuizStatus.Editing, quiz.Status);
+        Assert.Equal(1, quiz.Version);
+
+        var unbalancedPool = DomainFixture.Pool(source, QuizKind.TrueOrFalse);
+        unbalancedPool[0] = changed;
+        Assert.Throws<ArgumentException>(() => new Quiz(source, QuizKind.TrueOrFalse, unbalancedPool));
     }
 
     /// <summary>

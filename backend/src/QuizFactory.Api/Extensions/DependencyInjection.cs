@@ -1,3 +1,4 @@
+using QuizFactory.Api.Controllers;
 using QuizFactory.Api.Middleware;
 using QuizFactory.Application.Common.Interfaces;
 using QuizFactory.Domain.ValueObjects;
@@ -29,12 +30,16 @@ internal static class DependencyInjection
         services.AddControllers();
         services.AddOpenApi();
         services.AddExceptionHandler<QueueExceptionHandler>();
+        services.AddExceptionHandler<QuizEditorExceptionHandler>();
         services.AddExceptionHandler<ValidationExceptionHandler>();
         services.AddExceptionHandler<TopicSourceExceptionHandler>();
         services.AddProblemDetails(options =>
         {
             options.CustomizeProblemDetails = context =>
             {
+                if (context.ProblemDetails is QuizReadinessProblemDetails)
+                    return;
+
                 var code = context.ProblemDetails.Status switch
                 {
                     StatusCodes.Status400BadRequest => "bad_request",

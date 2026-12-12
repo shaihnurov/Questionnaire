@@ -92,3 +92,9 @@ From the `backend/` directory, run `dotnet run --project src/QuizFactory.Api`. T
 - `GET /jobs/{id}` возвращает состояние, этап, ошибку, `completedQuizzes`, `totalQuizzes` и ссылки на результат. В деталях темы доступно `latestGenerationJob`.
 - Ошибки постановки в очередь возвращаются как ProblemDetails. При конфликте активного задания ответ содержит его `jobId`. Нет модели — 503, недостаточно материалов — 422, конфликт состояния — 409, неизвестная тема или задание — 404.
 - Клиент использует Chat Completions и строгую JSON Schema. Только при явном отказе в поддержке схемы клиент повторяет запрос со схемой в инструкции. В этом режиме разрешены внешний блок Markdown и ведущий блок рассуждений. Проверка полей одинакова в обоих режимах.
+
+## API редактора викторин
+
+- `GET /topics/{id}` возвращает список всех викторин темы в `quizzes`. `GET /quizzes/{id}` возвращает статус, версию, исходную ревизию и все вопросы с правильными ответами, фрагментами, доказательствами и атрибуцией изображений.
+- `PUT /quizzes/{id}/questions/{questionId}` принимает `version`, `text` и `options` с полями `text` и `isCorrect`. `POST /quizzes/{id}/questions/{questionId}/disable`, `POST /quizzes/{id}/questions/{questionId}/enable` и `POST /quizzes/{id}/ready` принимают `version`. Успешный ответ каждой команды содержит `id`, `status` и актуальную `version`.
+- При устаревшей версии возвращается `409 quiz_version_conflict`. При отказе в готовности из-за количества вопросов возвращается `422 insufficient_enabled_questions` с полями `requiredEnabledQuestions` и `enabledQuestions`.

@@ -24,7 +24,12 @@ public sealed class AttemptTests
         quiz.MarkReady();
 
         var attempt = new Attempt(Guid.NewGuid(), quiz, source);
-        quiz.EditQuestion(questions[0].Id, source, questions[0].Content with { Text = "Новый текст" });
+        var content = questions[0].Content;
+        quiz.EditQuestion(questions[0].Id, source, content with
+        {
+            Text = "Новый текст",
+            Options = content.Options.SetItem(0, content.Options[0] with { IsCorrect = false }).SetItem(1, content.Options[1] with { IsCorrect = true })
+        });
         var first = attempt.ServeNext();
         Assert.Equal(questions[0].Id, first.QuestionId);
         Assert.Equal(2, first.TargetDifficulty);
@@ -36,6 +41,16 @@ public sealed class AttemptTests
         Assert.Equal(100, attempt.Answer(first.QuestionId, 0));
         Assert.Throws<InvalidOperationException>(() => attempt.Answer(first.QuestionId, 0));
         Assert.Equal(3, attempt.ServeNext().ServedDifficulty);
+
+        quiz.SetQuestionEnabled(questions[1].Id, false);
+        quiz.SetQuestionEnabled(questions[2].Id, true);
+        quiz.MarkReady();
+        var nextAttempt = new Attempt(Guid.NewGuid(), quiz, source);
+        Assert.Equal("Новый текст", nextAttempt.Pool[0].Text);
+        Assert.True(nextAttempt.Pool[0].Options[1].IsCorrect);
+        Assert.Contains(attempt.Pool, question => question.QuestionId == questions[1].Id);
+        Assert.DoesNotContain(nextAttempt.Pool, question => question.QuestionId == questions[1].Id);
+        Assert.Contains(nextAttempt.Pool, question => question.QuestionId == questions[2].Id);
     }
 
     /// <summary>

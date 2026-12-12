@@ -1,4 +1,5 @@
 using QuizFactory.Domain.Enums;
+using QuizFactory.Domain.Exceptions;
 using QuizFactory.Domain.ValueObjects;
 
 namespace QuizFactory.Domain.Entities;
@@ -76,9 +77,15 @@ public sealed class Quiz : AggregateRoot
             throw new ArgumentException("The question must reference the original quiz snapshot.", nameof(source));
 
         var question = FindQuestion(questionId);
-        ValidatePool(source, Kind, [.. _questions.Select(item => item == question ? content : item.Content)]);
+        if (content with { Text = question.Content.Text, Options = question.Content.Options } != question.Content)
+            throw new ArgumentException("Only the question text and answer options can be edited.", nameof(content));
+
+        ValidateQuestion(source, content);
         if (question.Content with { Options = content.Options } == content && question.Content.Options.SequenceEqual(content.Options))
             return;
+
+        if (content.Mechanic != Mechanic.TrueFalse && !AnswerOption.HaveDistinctWordSets(content.Options))
+            throw new ArgumentException("Answer options must use different sets of words, including when reordered.");
 
         question.ReplaceContent(content);
         MarkEdited();
@@ -104,8 +111,9 @@ public sealed class Quiz : AggregateRoot
     {
         if (Status == QuizStatus.ReadyForPublication)
             return;
-        if (_questions.Count(question => question.IsEnabled) < Attempt.QuestionLimit)
-            throw new InvalidOperationException("Publication requires at least four enabled questions.");
+        var enabledQuestions = _questions.Count(question => question.IsEnabled);
+        if (enabledQuestions < Attempt.QuestionLimit)
+            throw new InsufficientEnabledQuestionsException(Attempt.QuestionLimit, enabledQuestions);
 
         Status = QuizStatus.ReadyForPublication;
         Touch();

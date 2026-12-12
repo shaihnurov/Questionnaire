@@ -5,7 +5,7 @@ Two areas with separate layouts: **Editor** (`/editor/...`) and **Play** (`/play
 | Route | Shows |
 |---|---|
 | `/editor/topics` | trending topics: source, popularity metric, "why trending", refresh |
-| `/editor/topics/:id` | source materials with links, image attribution, "Generate 5 quizzes", stage progress, счётчик полученных ответов из пяти, этап и ошибка, Retry с первого этапа, ссылки на черновики |
+| `/editor/topics/:id` | source materials with links, image attribution, "Generate 5 quizzes", stage progress, счётчик полученных ответов из пяти, этап и ошибка, Retry с первого этапа, список всех викторин темы со статусами |
 | `/editor/quizzes/:id` | questions, answers, difficulty, media, supporting source fragment beside each question, edit/disable, status, "Mark ready" |
 | `/editor/adaptation` | стартовая сложность игрока, журнал изменений со ссылкой на попытку, сброс с подтверждением |
 | `/play` | quizzes ready for publication |

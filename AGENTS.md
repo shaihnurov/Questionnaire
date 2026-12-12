@@ -37,7 +37,7 @@ Do not read files for the other side unless the task changes the API contract.
   or files unrelated to the task.
 - If a check fails or could not be run, do not commit; report it.
 - Never push, amend, rebase, reset or otherwise rewrite history.
-- Comments in code, UI text and docs are in Russian.
+- Code comments and XML docs are in Russian. UI text, API error messages and logs are in English.
 
 ## Definition of done
 1. Build, lint and tests of the touched side pass (commands are in its doc). Never claim a check you did not run.

@@ -103,11 +103,6 @@ describe('Quiz generation', () => {
       '2',
     )
     await screen.findByText('5 quiz drafts created', {}, { timeout: 3500 })
-    const links = screen.getAllByRole('link')
-    expect(links).toHaveLength(5)
-    links.forEach((link, i) =>
-      expect(link).toHaveAttribute('href', '/editor/quizzes/quiz-' + i),
-    )
     await new Promise((resolve) => setTimeout(resolve, 2200))
     expect(getJob).toHaveBeenCalledTimes(2)
     expect(screen.getByRole('button', { name: 'Generate again' })).toBeEnabled()
@@ -147,9 +142,7 @@ describe('Quiz generation', () => {
       'Could not load generation progress.',
     )
     fireEvent.click(screen.getByRole('button', { name: 'Retry request' }))
-    expect(
-      await screen.findByRole('link', { name: 'Mixed Challenge' }),
-    ).toBeVisible()
+    expect(await screen.findByText('5 quiz drafts created')).toBeVisible()
     expect(enqueue).not.toHaveBeenCalled()
   })
 

@@ -3,7 +3,6 @@ import { apiClient } from '../../../shared/api/client'
 
 export type TopicSummary = components['schemas']['TopicSummaryDto']
 export type TopicDetails = components['schemas']['TopicDetailsDto']
-export type TopicImage = components['schemas']['SourceImage']
 
 export async function listTopics(signal: AbortSignal) {
   const { data } = await apiClient.GET('/topics', { signal })

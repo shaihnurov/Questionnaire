@@ -3,6 +3,7 @@ import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppProviders } from '../../../app/AppProviders'
 import { AppRoutes } from '../../../app/AppRoutes'
+import { enqueue, getJob, type Job } from '../../generation/api/generation'
 import {
   getTopic,
   listTopics,
@@ -54,6 +55,21 @@ const details: TopicDetails = {
   topic,
   isEligible: false,
   ineligibilityReason: 'Not enough freely licensed images: 1 of 4.',
+  latestGenerationJob: null,
+  quizzes: [
+    {
+      id: 'quiz-picture',
+      kind: 'PictureGuess',
+      status: 'Editing',
+      generationQueuedAt: null,
+    },
+    {
+      id: 'quiz-facts',
+      kind: 'QuickFacts',
+      status: 'ReadyForPublication',
+      generationQueuedAt: null,
+    },
+  ],
   snapshot: {
     id: '2bb3ce20-4f07-4348-b6e8-bd211ff6eb25',
     url: 'https://en.wikipedia.org/wiki/Special:PermanentLink/123',
@@ -140,12 +156,54 @@ describe('Рейтинг тем', () => {
 })
 
 describe('Материалы темы', () => {
+  it('обновляет список викторин после завершения генерации', async () => {
+    const quizzes = [
+      'QuickFacts',
+      'TrueOrFalse',
+      'PictureGuess',
+      'DeepDive',
+      'MixedChallenge',
+    ].map((kind, index) => ({
+      id: 'generated-' + index,
+      kind,
+      status: 'Draft',
+      generationQueuedAt: '2026-12-12T10:00:00Z',
+    }))
+    const job: Job = {
+      id: 'job-completed',
+      topicId: topic.id,
+      state: 'Completed',
+      stage: 'Saving',
+      completedQuizzes: 5,
+      totalQuizzes: 5,
+      error: null,
+      quizzes: quizzes.map(({ id, kind }) => ({ id, kind })),
+    }
+    const eligible = { ...details, isEligible: true, ineligibilityReason: null }
+    vi.mocked(getTopic)
+      .mockResolvedValueOnce({ ...eligible, quizzes: [] })
+      .mockResolvedValue({ ...eligible, latestGenerationJob: job, quizzes })
+    vi.mocked(enqueue).mockResolvedValue(job.id)
+    vi.mocked(getJob).mockResolvedValue(job)
+    renderRoute(topic.id)
+
+    await screen.findByText('No quizzes for this topic yet.')
+    await screen.findByText('No quizzes generated yet.')
+    fireEvent.click(screen.getByRole('button', { name: 'Generate 5 quizzes' }))
+    expect(
+      await screen.findByRole('link', { name: 'Mixed Challenge' }),
+    ).toHaveAttribute('href', '/editor/quizzes/generated-4')
+    expect(getTopic).toHaveBeenCalledTimes(2)
+  })
+
   it('показывает загрузку и отсутствие материалов', async () => {
     vi.mocked(getTopic).mockResolvedValue({
       topic: demo,
       snapshot: null,
       isEligible: false,
       ineligibilityReason: 'No topic snapshot available.',
+      latestGenerationJob: null,
+      quizzes: [],
     })
     renderRoute(demo.id)
     expect(
@@ -154,6 +212,7 @@ describe('Материалы темы', () => {
     expect(
       await screen.findByText('No materials available for this topic yet.'),
     ).toBeVisible()
+    expect(screen.getByText('No quizzes for this topic yet.')).toBeVisible()
   })
 
   it('повторяет загрузку и показывает атрибуцию', async () => {
@@ -181,6 +240,12 @@ describe('Материалы темы', () => {
       screen.getByRole('button', { name: 'Generate 5 quizzes' }),
     ).toBeDisabled()
     expect(screen.getByText(details.ineligibilityReason!)).toBeVisible()
+    expect(screen.getByRole('link', { name: 'Picture Guess' })).toHaveAttribute(
+      'href',
+      '/editor/quizzes/quiz-picture',
+    )
+    expect(screen.getByText('Editing')).toBeVisible()
+    expect(screen.getByText('Ready')).toBeVisible()
   })
 
   it('повторяет загрузку сломанного изображения', async () => {

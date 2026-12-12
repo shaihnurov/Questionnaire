@@ -74,8 +74,8 @@ public sealed class PostgresPersistenceTests(PostgresFixture fixture) : IClassFi
 
         first.EditQuestion(firstQuestion.Id, source, firstQuestion.Content with { Text = "Первая правка" });
         second.EditQuestion(secondQuestion.Id, source, secondQuestion.Content with { Text = "Конкурентная правка" });
-        await firstScope.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync(default);
-        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(() => secondScope.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync(default));
+        Assert.True(await firstScope.ServiceProvider.GetRequiredService<IQuizRepository>().SaveEditorChangesAsync(default));
+        Assert.False(await secondScope.ServiceProvider.GetRequiredService<IQuizRepository>().SaveEditorChangesAsync(default));
 
         await using var verifyScope = fixture.Services.CreateAsyncScope();
         var stored = await LoadQuizAsync(verifyScope.ServiceProvider, quiz.Id);

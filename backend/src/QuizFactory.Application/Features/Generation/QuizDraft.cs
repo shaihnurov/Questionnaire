@@ -271,9 +271,7 @@ public sealed class QuizDraft(QuizContext context)
         {
             throw new GenerationException("Expected answer options with plain text and a boolean isCorrect field.", "bad_options");
         }
-        var wordSets = options.Select(option => string.Join(' ', Regex.Matches(option.Text.ToLowerInvariant(), @"[\p{L}\p{M}\p{N}]+")
-            .Select(word => word.Value).Order(StringComparer.Ordinal)));
-        if (wordSets.Distinct(StringComparer.Ordinal).Count() != options.Length)
+        if (!AnswerOption.HaveDistinctWordSets(options))
             throw new GenerationException("Answer options must use different sets of words, including when reordered.", "duplicate_options");
         return options;
     }

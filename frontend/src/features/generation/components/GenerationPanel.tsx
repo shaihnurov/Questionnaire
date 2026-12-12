@@ -1,5 +1,4 @@
 import { Alert, Button, ProgressBar, Skeleton } from '@heroui/react'
-import { Link } from 'react-router'
 import type { Job } from '../api/generation'
 import { useGeneration } from '../hooks/useGeneration'
 
@@ -9,14 +8,6 @@ const stages = [
   ['Validating', 'Validating questions'],
   ['Saving', 'Saving quizzes'],
 ] as const
-
-const titles: Record<string, string> = {
-  QuickFacts: 'Quick Facts',
-  TrueOrFalse: 'True or False',
-  PictureGuess: 'Picture Guess',
-  DeepDive: 'Deep Dive',
-  MixedChallenge: 'Mixed Challenge',
-}
 
 function Progress({ job }: { job: Job }) {
   const current = stages.findIndex(([key]) => key === job.stage)
@@ -132,23 +123,7 @@ export function GenerationPanel({ topicId, eligible, reason, latest }: Props) {
           </Button>
         </div>
       )}
-      {completed && (
-        <div className="grid gap-2">
-          <p role="status">5 quiz drafts created</p>
-          <ul className="flex flex-wrap gap-x-5 gap-y-2">
-            {job.quizzes.map((quiz) => (
-              <li key={quiz.id}>
-                <Link
-                  className="text-accent underline"
-                  to={`/editor/quizzes/${quiz.id}`}
-                >
-                  {titles[quiz.kind] ?? quiz.kind}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
+      {completed && <p role="status">5 quiz drafts created</p>}
       {requestError && (
         <Alert
           status="danger"
