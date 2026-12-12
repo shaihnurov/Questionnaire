@@ -233,6 +233,10 @@ public sealed class QuizDraft(QuizContext context)
                 return (fragment.Id, original, false);
         }
         const string message = "The evidence quote was not found in the supplied fragments.";
+        const int minimumRepairLength = 25;
+        if (quote.Length < minimumRepairLength)
+            throw new GenerationException(message, "quote_not_found");
+
         var repairLimit = Math.Max(2, quote.Length / 20);
         var hintLimit = quote.Length * 2 / 5;
         var matches = context.Fragments.SelectMany(fragment => EvidenceQuote.FindNearMatches(fragment, quote, Math.Max(repairLimit + 1, hintLimit))).ToArray();

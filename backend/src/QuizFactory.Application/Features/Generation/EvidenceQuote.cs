@@ -14,11 +14,10 @@ internal static class EvidenceQuote
     internal readonly record struct Match(SourceFragment Fragment, int Start, int Length, int Distance, int LengthDifference)
     {
         /// <summary>
-        /// Считает вложенные границы вариантами одной и той же подстроки
+        /// Считает пересекающиеся или смежные границы вариантами одного отрывка
         /// </summary>
         public bool IsSamePassage(Match other) => Fragment.Id == other.Fragment.Id
-            && (Start <= other.Start && Start + Length >= other.Start + other.Length
-                || other.Start <= Start && other.Start + other.Length >= Start + Length);
+            && Start <= other.Start + other.Length && other.Start <= Start + Length;
 
         /// <summary>
         /// Возвращает исходный текст совпадения с ограничением длины

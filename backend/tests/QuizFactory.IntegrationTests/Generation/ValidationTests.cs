@@ -261,6 +261,51 @@ public sealed class ValidationTests
     }
 
     /// <summary>
+    /// Отклоняет близкую цитату из 24 символов после нормализации и передаёт обычную причину повторной генерации
+    /// </summary>
+    [Fact]
+    public async Task RejectsShortNearMatch()
+    {
+        var (draft, prompt) = await ValidateQuoteAsync("The  bright lantarn glows", "The bright lantern glows");
+
+        var rejection = Assert.Single(draft.Errors).Value;
+        Assert.Equal("quote_not_found", rejection.Code);
+        Assert.Equal(0, draft.RepairedQuoteCount);
+        Assert.Null(rejection.ModelReason);
+        Assert.Equal(rejection.Message, Assert.Single(ReadPromptArray(prompt, "REJECTION_REASONS"))!["reason"]!.ToString());
+    }
+
+    /// <summary>
+    /// Принимает точную короткую цитату и исправляет близкую цитату из 25 символов после нормализации
+    /// </summary>
+    [Theory]
+    [InlineData("The  bright lantern glows", "The bright lantern glows", 0)]
+    [InlineData("The  bright lantarn glows.", "The bright lantern glows.", 1)]
+    public async Task AcceptsQuoteAtLengthBoundary(string modelQuote, string sourceQuote, int repairs)
+    {
+        var (draft, prompt) = await ValidateQuoteAsync(modelQuote, sourceQuote);
+
+        Assert.Empty(draft.Errors);
+        Assert.Equal(repairs, draft.RepairedQuoteCount);
+        Assert.Equal(sourceQuote, Assert.Single(ReadPromptArray(prompt, "ACCEPTED_QUESTIONS"))!["evidenceQuote"]!.ToString());
+    }
+
+    /// <summary>
+    /// Не учитывает сдвинутые границы того же отрывка как конкурирующее совпадение
+    /// </summary>
+    [Fact]
+    public async Task RepairsQuoteWithOverlappingMatches()
+    {
+        var modelQuote = new string('a', 25);
+        var closest = new string('a', 24) + "Z";
+        var (draft, prompt) = await ValidateQuoteAsync(modelQuote, closest + "ZZ");
+
+        Assert.Empty(draft.Errors);
+        Assert.Equal(1, draft.RepairedQuoteCount);
+        Assert.Equal(closest, Assert.Single(ReadPromptArray(prompt, "ACCEPTED_QUESTIONS"))!["evidenceQuote"]!.ToString());
+    }
+
+    /// <summary>
     /// Отклоняет близкие по расстоянию отрывки и отправляет ближайший только модели
     /// </summary>
     [Theory]
