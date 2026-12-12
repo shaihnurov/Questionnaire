@@ -22,7 +22,7 @@ public sealed class ValidationTests
     [InlineData("duplicate", "duplicate_options")]
     [InlineData("mechanic", "bad_slot")]
     [InlineData("correct", "bad_options")]
-    [InlineData("leak", "invalid_question_content")]
+    [InlineData("leak", "answer_leak")]
     [InlineData("field", "invalid_question_fields")]
     [InlineData("slot", "bad_slot")]
     [InlineData("difficulty", "bad_slot")]
@@ -397,6 +397,45 @@ public sealed class ValidationTests
             Assert.Equal("duplicate_options", Assert.Single(draft.Errors).Value.Code);
         else
             Assert.Empty(draft.Errors);
+    }
+
+    /// <summary>
+    /// Проверяет нейтральную формулировку и перечисление раскрытых слов в запросе исправления
+    /// </summary>
+    [Theory]
+    [InlineData("What event is depicted in the image showing a concert at the Winter NAMM Show in Anaheim?",
+        "Yamaha All-Star Concert at the Winter NAMM Show 2018", "concert, winter, namm, show")]
+    [InlineData("What or who is shown in the image?", "Yamaha All-Star Concert at the Winter NAMM Show 2018", null)]
+    [InlineData("Is this a WOLF?", "Wolf", "wolf")]
+    public async Task ValidatesImageAnswerLeaks(string stem, string answer, string? leakedWords)
+    {
+        var (topic, source) = StubGenerator.CreateTopic();
+        var context = QuizContext.Create(source, QuizKind.PictureGuess, 8000, new Random(5));
+        var initial = QuestionPrompt.Build(topic.Title, "English", context, [], []);
+        var response = await new StubGenerator().GenerateAsync(initial, default);
+        var json = JsonNode.Parse(response.Content)!;
+        var question = json["questions"]![0]!;
+        question["text"] = stem;
+        question["options"]![0]!["text"] = answer;
+        var draft = new QuizDraft(context);
+        List<AcceptedQuestion> accepted = [];
+
+        draft.Accept(response with { Content = json.ToJsonString() }, source, accepted);
+
+        Assert.Contains("Do not mention any detail from the image description in the question.", initial.SystemPrompt);
+        if (leakedWords is null)
+        {
+            Assert.Empty(draft.Errors);
+            Assert.Contains(accepted, item => item.Slot == 1 && item.Text == stem);
+            return;
+        }
+
+        Assert.Equal("answer_leak", Assert.Single(draft.Errors).Value.Code);
+        Assert.DoesNotContain(accepted, item => item.Slot == 1);
+        var retry = QuestionPrompt.Build(topic.Title, "English", context, draft.Errors, accepted);
+        var reason = Assert.Single(ReadPromptArray(retry, "REJECTION_REASONS"));
+        Assert.Equal(1, (int)reason!["slot"]!);
+        Assert.Contains(leakedWords, (string?)reason["reason"]);
     }
 
     /// <summary>

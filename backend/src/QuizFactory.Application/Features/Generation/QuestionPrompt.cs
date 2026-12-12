@@ -72,8 +72,10 @@ public static class QuestionPrompt
            ImageReveal questions may use the same wording for different images.
            Within this quiz, use a different evidence quote for each question,
            including quotes already present in ACCEPTED_QUESTIONS.
-        9. If the correct answer is longer than 5 characters, do not include
-           its text in a MultipleChoice or ImageReveal question, regardless of case.
+        9. Significant words have at least four letters and are not stop words.
+           In MultipleChoice, never reuse three distinct significant words from the correct answer in the question.
+           In ImageReveal, never reuse two. If the answer has at most two distinct significant words, reuse none.
+           Matching ignores case.
         10. Do not output reasoning, analysis or commentary.
 
         MultipleChoice:
@@ -105,8 +107,8 @@ public static class QuestionPrompt
         - Use exactly the imageNumber assigned to the slot.
         - Use the supplied image description as the factual basis.
         - Use the associated fragment excerpt only as additional context.
-        - Write a question asking the player to identify the depicted subject.
-        - Do not reveal the identity of the subject in the question.
+        - The question must be a short neutral stem such as 'What or who is shown in the image?'.
+          Do not mention any detail from the image description in the question.
         - Provide exactly four distinct answer options.
         - Do not reuse the same words in a different order as another option.
         - Exactly one option must have isCorrect set to true.

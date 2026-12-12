@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using QuizFactory.Domain.Entities;
 using QuizFactory.Domain.Enums;
+using QuizFactory.Domain.Exceptions;
 using QuizFactory.Domain.ValueObjects;
 
 namespace QuizFactory.Application.Features.Generation;
@@ -87,6 +88,7 @@ public sealed class QuizDraft(QuizContext context)
                     Errors[slot.Slot] = ex switch
                     {
                         GenerationException failure => new(failure.ReasonCode ?? "invalid_question_fields", failure.Message, failure.ModelReason),
+                        AnswerLeakException => new("answer_leak", ex.Message, $"{ex.Message} Rewrite the question without these words."),
                         ArgumentException { ParamName: nameof(QuestionContent.Options) } => new("bad_options", ex.Message),
                         ArgumentException => new("invalid_question_content", ex.Message),
                         _ => new("invalid_question_fields", "Invalid question fields.")

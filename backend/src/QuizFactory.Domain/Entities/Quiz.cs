@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using QuizFactory.Domain.Enums;
 using QuizFactory.Domain.Exceptions;
 using QuizFactory.Domain.ValueObjects;
@@ -9,6 +10,19 @@ namespace QuizFactory.Domain.Entities;
 /// </summary>
 public sealed class Quiz : AggregateRoot
 {
+    /// <summary>
+    /// Частые служебные слова, не раскрывающие ответ
+    /// </summary>
+    private static readonly HashSet<string> AnswerStopWords =
+    [
+        "about", "above", "after", "again", "also", "because", "been", "before", "being", "below", "between", "both", "could", "does", "doing",
+        "during", "each", "from", "have", "having", "here", "into", "more", "most", "only", "other", "over", "same", "should", "some", "such",
+        "than", "that", "their", "them", "then", "there", "these", "they", "this", "those", "through", "under", "until", "very", "were", "what",
+        "when", "where", "which", "while", "whom", "whose", "will", "with", "without", "would", "your",
+        "более", "будет", "были", "было", "быть", "вместо", "даже", "если", "зачем", "когда", "какая", "какие", "какой", "который", "либо",
+        "между", "может", "после", "потому", "почему", "перед", "среди", "также", "только", "через", "чтобы", "этого", "этой", "этот"
+    ];
+
     /// <summary>
     /// Вопросы, принадлежащие викторине
     /// </summary>
@@ -194,9 +208,11 @@ public sealed class Quiz : AggregateRoot
         }
         else
         {
-            var answer = question.Options.Single(item => item.IsCorrect).Text.Trim();
-            if (answer.Length > 5 && question.Text.Contains(answer, StringComparison.OrdinalIgnoreCase))
-                throw new ArgumentException("The question contains the correct answer.");
+            var answerWords = SignificantWords(question.Options.Single(item => item.IsCorrect).Text).ToHashSet(StringComparer.Ordinal);
+            var threshold = answerWords.Count <= 2 ? 1 : question.Mechanic == Mechanic.ImageReveal ? 2 : 3;
+            var leakedWords = SignificantWords(question.Text).Intersect(answerWords, StringComparer.Ordinal).ToArray();
+            if (leakedWords.Length >= threshold)
+                throw new AnswerLeakException(leakedWords);
         }
 
         if (question.Mechanic == Mechanic.ImageReveal)
@@ -208,6 +224,13 @@ public sealed class Quiz : AggregateRoot
         else if (question.ImageId.HasValue || !ContainsQuote(fragment.Text, question.EvidenceQuote))
             throw new ArgumentException("Expected a verbatim fragment quote without an image.");
     }
+
+    /// <summary>
+    /// Выделяет целые слова из четырёх и более букв без учёта регистра и служебных слов
+    /// </summary>
+    private static IEnumerable<string> SignificantWords(string text) =>
+        Regex.Matches(text.ToLowerInvariant(), @"(?<![\p{L}\p{M}\p{N}])(?:\p{L}\p{M}*){4,}(?![\p{L}\p{M}\p{N}])")
+            .Select(match => match.Value).Where(word => !AnswerStopWords.Contains(word));
 
     /// <summary>
     /// Проверяет цитату с нормализацией только пробельных символов

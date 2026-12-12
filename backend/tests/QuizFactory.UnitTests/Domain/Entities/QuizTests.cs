@@ -134,21 +134,27 @@ public sealed class QuizTests
     }
 
     /// <summary>
-    /// Проверяет границу длины правильного ответа без учёта регистра
+    /// Проверяет пороги раскрытия ответа, границы слов и исключение служебных слов
     /// </summary>
     [Theory]
-    [InlineData(QuizKind.QuickFacts)]
-    [InlineData(QuizKind.PictureGuess)]
-    public void RejectsOnlyAnswersLongerThanFiveCharactersInQuestionText(QuizKind kind)
+    [InlineData(QuizKind.QuickFacts, "Yamaha Winter Concert", "What WINTER concert was held?", false)]
+    [InlineData(QuizKind.QuickFacts, "Yamaha Winter Concert", "What WINTER concert did Yamaha hold?", true)]
+    [InlineData(QuizKind.PictureGuess, "Yamaha Winter Concert", "What WINTER concert was held?", true)]
+    [InlineData(QuizKind.PictureGuess, "Yamaha Winter Concert", "What WINTER event was held in winter?", false)]
+    [InlineData(QuizKind.QuickFacts, "Wolf", "Is it a WOLF?", true)]
+    [InlineData(QuizKind.QuickFacts, "Winter Concert", "What concert was held?", true)]
+    [InlineData(QuizKind.PictureGuess, "Wolf", "Is it a wolfhound?", false)]
+    [InlineData(QuizKind.PictureGuess, "From Rome 2023", "What happened from 2023 onward?", false)]
+    [InlineData(QuizKind.PictureGuess, "Ice", "Is it ice?", false)]
+    public void ChecksDistinctSignificantAnswerWords(QuizKind kind, string answer, string stem, bool rejected)
     {
         var (_, source) = DomainFixture.CreateTopic();
         var original = DomainFixture.Pool(source, kind)[0];
-        var question = original with { Text = "Is it PLANET Earth?" };
-        Quiz.ValidateQuestion(source, question);
-        Quiz.ValidateQuestion(source, question with { Options = original.Options.SetItem(0, new AnswerOption(" Earth ", true)) });
-        var invalid = question with { Options = original.Options.SetItem(0, new AnswerOption("Planet", true)) };
-        var error = Assert.Throws<ArgumentException>(() => Quiz.ValidateQuestion(source, invalid));
-        Assert.Contains("contains the correct answer", error.Message);
+        var question = original with { Text = stem, Options = original.Options.SetItem(0, new AnswerOption(answer, true)) };
+        if (rejected)
+            Assert.Throws<AnswerLeakException>(() => Quiz.ValidateQuestion(source, question));
+        else
+            Quiz.ValidateQuestion(source, question);
     }
 
     /// <summary>
