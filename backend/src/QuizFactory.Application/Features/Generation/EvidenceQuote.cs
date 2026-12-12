@@ -20,15 +20,9 @@ internal static class EvidenceQuote
             && Start <= other.Start + other.Length && other.Start <= Start + Length;
 
         /// <summary>
-        /// Возвращает исходный текст совпадения с ограничением длины
+        /// Возвращает исходный текст совпадения
         /// </summary>
-        public string Read(int maxLength = int.MaxValue)
-        {
-            var length = Math.Min(Length, maxLength);
-            if (length < Length && char.IsHighSurrogate(Fragment.Text[Start + length - 1]))
-                length--;
-            return Fragment.Text.Substring(Start, length);
-        }
+        public string Read() => Fragment.Text.Substring(Start, Length);
     }
 
     /// <summary>

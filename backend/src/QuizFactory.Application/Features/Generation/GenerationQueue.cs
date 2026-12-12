@@ -8,7 +8,8 @@ namespace QuizFactory.Application.Features.Generation;
 /// <summary>
 /// Общие правила постановки задания и повторного запуска
 /// </summary>
-public sealed class GenerationQueue(ITopicRepository topics, IGenerationJobRepository jobs, GenerationRequirements requirements, GenerationStatusDto status)
+public sealed class GenerationQueue(
+    ITopicRepository topics, IGenerationJobRepository jobs, IQuizRepository quizzes, GenerationRequirements requirements, GenerationStatusDto status)
 {
     /// <summary>
     /// Проверяет условия и сохраняет задание с защитой от гонки запросов
@@ -17,17 +18,20 @@ public sealed class GenerationQueue(ITopicRepository topics, IGenerationJobRepos
     {
         var topic = await topics.GetAsync(job.TopicId, token) ?? throw new QueueException(404, "topic_not_found", "Topic not found.");
         var stage = job.Stage.ToString();
-        if (!status.IsConfigured)
-            throw new QueueException(503, "llm_not_configured", status.Reason!, stage);
         if (await jobs.GetActiveAsync(job.TopicId, token) is { } active)
             throw Conflict(active);
         if (retry && job.State != GenerationState.Failed)
             throw new QueueException(409, "job_not_retryable", "Only failed jobs can be retried.", stage);
-        var source = topic.Snapshots.OrderByDescending(item => item.RetrievedAt).ThenBy(item => item.Id).FirstOrDefault();
-        if (requirements.GetIneligibilityReason(source) is string reason)
-            throw new QueueException(422, "topic_ineligible", reason, "FetchingSources");
+        var saved = retry ? await quizzes.GetByGenerationJobAsync(job.Id, token) : [];
+        if (saved.Count < Enum.GetValues<QuizKind>().Length)
+        {
+            if (!status.IsConfigured)
+                throw new QueueException(503, "llm_not_configured", status.Reason!, stage);
+            if (requirements.GetIneligibilityReason(SelectSource(topic, saved)) is string reason)
+                throw new QueueException(422, "topic_ineligible", reason, "FetchingSources");
+        }
         if (retry)
-            job.Retry();
+            job.Retry(saved.Count);
         else
             jobs.Add(job);
         if (!await jobs.TryEnqueueAsync(token))
@@ -38,6 +42,14 @@ public sealed class GenerationQueue(ITopicRepository topics, IGenerationJobRepos
         }
         return new QueuedJobDto(job.Id);
     }
+
+    /// <summary>
+    /// Выбирает ревизию сохранённых квизов или последний снимок темы
+    /// </summary>
+    internal static SourceSnapshot? SelectSource(Topic topic, IReadOnlyList<Quiz> saved) =>
+        saved.Count > 0
+            ? topic.Snapshots.SingleOrDefault(snapshot => snapshot.Id == saved[0].SourceSnapshotId)
+            : topic.Snapshots.OrderByDescending(item => item.RetrievedAt).ThenBy(item => item.Id).FirstOrDefault();
 
     /// <summary>
     /// Указывает клиенту выполняющееся задание

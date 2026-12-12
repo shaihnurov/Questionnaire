@@ -1,4 +1,5 @@
 import { Alert, Button, ProgressBar, Skeleton } from '@heroui/react'
+import { quizKindTitle } from '../../../shared/quizKind'
 import type { Job } from '../api/generation'
 import { useGeneration } from '../hooks/useGeneration'
 
@@ -68,6 +69,9 @@ export function GenerationPanel({ topicId, eligible, reason, latest }: Props) {
   const failed = job?.state === 'Failed'
   const completed = job?.state === 'Completed'
   const unavailable = !status.data?.isConfigured || !eligible || status.isError
+  const retryUnavailable =
+    job?.quizzes.length !== Number(job?.totalQuizzes) &&
+    (!status.data?.isConfigured || (!eligible && !job?.quizzes.length))
   const requestError = polling.isError || status.isError || start.isError
   const retryRequest = () => {
     if (polling.isError) void polling.refetch()
@@ -110,20 +114,39 @@ export function GenerationPanel({ topicId, eligible, reason, latest }: Props) {
       {job?.state === 'Running' && <Progress job={job} />}
       {failed && !start.isPending && (
         <div className="grid justify-items-start gap-2">
-          <p role="alert" className="text-danger wrap-anywhere">
-            {stages.find(([key]) => key === job.stage)?.[1] ?? job.stage}{' '}
-            failed. {job.error}
-          </p>
+          <div role="alert" className="grid gap-1 text-danger wrap-anywhere">
+            <p>
+              {stages.find(([key]) => key === job.stage)?.[1] ?? job.stage}{' '}
+              failed. {job.error}
+            </p>
+            {job.failedQuizzes.length > 0 && (
+              <ul className="grid gap-1">
+                {job.failedQuizzes.map(({ kind, reasons }) => (
+                  <li key={kind}>
+                    <strong>{quizKindTitle(kind)}</strong>
+                    <ul className="list-disc ps-5">
+                      {reasons.map(({ slot, code, message }) => (
+                        <li key={`${slot ?? 'quiz'}-${code}`}>
+                          {slot != null && `Question ${slot}. `}
+                          {message}
+                        </li>
+                      ))}
+                    </ul>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
           <Button
             variant="secondary"
-            isDisabled={busy || unavailable || polling.isError}
+            isDisabled={busy || retryUnavailable || polling.isError}
             onPress={() => submit(job.id)}
           >
             Retry
           </Button>
         </div>
       )}
-      {completed && <p role="status">5 quiz drafts created</p>}
+      {completed && <p role="status">5 quizzes saved</p>}
       {requestError && (
         <Alert
           status="danger"
@@ -147,7 +170,8 @@ export function GenerationPanel({ topicId, eligible, reason, latest }: Props) {
                 start.isError &&
                 !polling.isError &&
                 !status.isError &&
-                (unavailable || busy)
+                ((start.variables?.retryId ? retryUnavailable : unavailable) ||
+                  busy)
               }
             >
               Retry request

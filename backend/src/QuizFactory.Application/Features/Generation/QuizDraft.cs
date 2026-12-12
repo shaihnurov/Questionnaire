@@ -14,6 +14,11 @@ namespace QuizFactory.Application.Features.Generation;
 public sealed class QuizDraft(QuizContext context)
 {
     /// <summary>
+    /// Максимальная длина текстовой цитаты до и после сопоставления
+    /// </summary>
+    private const int MaxQuoteLength = 400;
+
+    /// <summary>
     /// Выделяет числа, слова и границы предложений для проверки утверждений
     /// </summary>
     private const string StatementTokens = @"(?<number>(?:(?<![\p{L}\p{Nd}])[-+])?\p{Nd}+(?:[.,]\p{Nd}+)*)|\p{L}[\p{L}\p{M}]*|(?<end>[.!?。！？])";
@@ -36,10 +41,12 @@ public sealed class QuizDraft(QuizContext context)
     /// <summary>
     /// Разбирает ответ и сохраняет только прошедшие проверку позиции
     /// </summary>
-    public void Accept(ModelResponse response, SourceSnapshot source, List<AcceptedQuestion> accepted)
+    public void Accept(ModelResponse response, SourceSnapshot source, List<AcceptedQuestion> accepted, QuizContext? correction = null)
     {
-        var requested = context.Slots.Where(item => !questions.ContainsKey(item.Slot)).ToArray();
-        Errors.Clear();
+        var requestContext = correction ?? context;
+        var requested = requestContext.Slots.Where(item => !questions.ContainsKey(item.Slot)).ToArray();
+        foreach (var slot in requested)
+            Errors.Remove(slot.Slot);
         RepairedQuoteCount = 0;
         try
         {
@@ -60,15 +67,14 @@ public sealed class QuizDraft(QuizContext context)
                 }
                 try
                 {
-                    var question = Read(matches[0], slot, out var quoteRepaired);
+                    var question = Read(matches[0], slot, requestContext, out var quoteRepaired);
                     Quiz.ValidateQuestion(source, question);
                     var original = question.Mechanic == Mechanic.ImageReveal ? null
                         : accepted.Find(entry => entry.Mechanic != Mechanic.ImageReveal && entry.Text == question.Text);
                     if (original is not null)
                     {
                         var quiz = original.Kind == context.Kind ? "" : $" in {QuizContext.GetName(original.Kind)}";
-                        Errors[slot.Slot] = new("duplicate_text", $"duplicate of question {original.Slot}{quiz}.",
-                            $"Duplicate of slot {original.Slot}{quiz}: \"{question.Text}\". Write a question about a different fact from a different part of the material.");
+                        Errors[slot.Slot] = new("duplicate_text", $"Duplicate of question {original.Slot}{quiz}. Write a question about a different fact.");
                         continue;
                     }
                     var normalizedQuote = EvidenceQuote.Normalize(question.EvidenceQuote);
@@ -78,7 +84,7 @@ public sealed class QuizDraft(QuizContext context)
                         Errors[slot.Slot] = new("duplicate_quote", $"Same evidence quote as question {sameQuote.Key}. Use a different sentence or fact.");
                         continue;
                     }
-                    accepted.Add(new(context.Kind, slot.Slot, question.Mechanic, question.Text, question.EvidenceQuote));
+                    accepted.Add(new(context.Kind, slot.Slot, question.Mechanic, question.Text));
                     questions.Add(slot.Slot, question);
                     if (quoteRepaired)
                         RepairedQuoteCount++;
@@ -87,8 +93,8 @@ public sealed class QuizDraft(QuizContext context)
                 {
                     Errors[slot.Slot] = ex switch
                     {
-                        GenerationException failure => new(failure.ReasonCode ?? "invalid_question_fields", failure.Message, failure.ModelReason),
-                        AnswerLeakException => new("answer_leak", ex.Message, $"{ex.Message} Rewrite the question without these words."),
+                        GenerationException failure => new(failure.ReasonCode ?? "invalid_question_fields", failure.Message),
+                        AnswerLeakException => new("answer_leak", ex.Message),
                         ArgumentException { ParamName: nameof(QuestionContent.Options) } => new("bad_options", ex.Message),
                         ArgumentException => new("invalid_question_content", ex.Message),
                         _ => new("invalid_question_fields", "Invalid question fields.")
@@ -103,6 +109,21 @@ public sealed class QuizDraft(QuizContext context)
                     ? new(failure.ReasonCode ?? "invalid_response", failure.Message)
                     : new("invalid_response", "Invalid JSON or response structure.");
         }
+    }
+
+    /// <summary>
+    /// Выбирает материалы только для одной отклонённой позиции
+    /// </summary>
+    public QuizContext CorrectionContext(int slotNumber)
+    {
+        var slot = context.Slots.Single(item => item.Slot == slotNumber);
+        if (slot.ImageNumber is int image)
+            return new(context.Kind, [], [context.Images.Single(item => item.Number == image)], [slot]);
+
+        var originalNumber = slot.AssignedFragmentNumber!.Value;
+        var fragment = context.Fragments.MinBy(item =>
+            (questions.Values.Count(question => question.FragmentId == item.Id), Math.Abs(item.Number - originalNumber), item.Number))!;
+        return new(context.Kind, [fragment], [], [slot with { AssignedFragmentNumber = fragment.Number }]);
     }
 
     /// <summary>
@@ -154,7 +175,7 @@ public sealed class QuizDraft(QuizContext context)
     /// <summary>
     /// Проверяет назначение и восстанавливает серверные данные
     /// </summary>
-    private QuestionContent Read(JsonElement item, QuestionSlot slot, out bool quoteRepaired)
+    private static QuestionContent Read(JsonElement item, QuestionSlot slot, QuizContext requestContext, out bool quoteRepaired)
     {
         quoteRepaired = false;
         var options = ReadOptions(item, slot);
@@ -180,15 +201,18 @@ public sealed class QuizDraft(QuizContext context)
             var imageNumber = item.GetProperty("imageNumber");
             if (imageNumber.ValueKind != JsonValueKind.Number || !imageNumber.TryGetInt32(out var assignedImage) || assignedImage != number)
                 throw new GenerationException("The image does not match the assigned slot.", "bad_slot");
-            var image = context.Images.Single(entry => entry.Number == number);
+            var image = requestContext.Images.Single(entry => entry.Number == number);
             imageId = image.Image.Id;
             fragmentId = image.FragmentId;
             quote = image.Image.Description;
         }
         else
         {
+            var rawQuote = item.GetProperty("evidenceQuote").GetString();
+            CheckQuoteLength(rawQuote?.Length ?? 0);
             var normalizedQuote = EvidenceQuote.Normalize(Text(item, "evidenceQuote"));
-            (fragmentId, quote, quoteRepaired) = FindEvidence(normalizedQuote, slot.AssignedFragmentNumber);
+            (fragmentId, quote, quoteRepaired) = FindEvidence(normalizedQuote, slot.AssignedFragmentNumber, requestContext.Fragments);
+            CheckQuoteLength(quote.Length);
             if (slot.StatementIsTrue == false)
             {
                 var normalizedText = EvidenceQuote.Normalize(text);
@@ -198,7 +222,7 @@ public sealed class QuizDraft(QuizContext context)
                     throw new GenerationException("The false statement must change one key detail (name, number or date) of the original fact.", "false_statement_copy");
             }
             if (slot.StatementIsTrue.HasValue)
-                ValidateStatementEntities(text);
+                ValidateStatementEntities(text, requestContext.Fragments);
         }
         return new QuestionContent(text, Enum.Parse<Mechanic>(slot.Mechanic), slot.Difficulty, fragmentId, quote, options, imageId);
     }
@@ -206,9 +230,9 @@ public sealed class QuizDraft(QuizContext context)
     /// <summary>
     /// Проверяет числа и слова с заглавной буквы по всему окну
     /// </summary>
-    private void ValidateStatementEntities(string text)
+    private static void ValidateStatementEntities(string text, SourceFragment[] fragments)
     {
-        var sourceTokens = context.Fragments.SelectMany(fragment => Regex.Matches(EvidenceQuote.Normalize(fragment.Text), StatementTokens))
+        var sourceTokens = fragments.SelectMany(fragment => Regex.Matches(EvidenceQuote.Normalize(fragment.Text), StatementTokens))
             .Select(token => token.Value).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var sentenceStart = true;
         foreach (Match token in Regex.Matches(EvidenceQuote.Normalize(text), StatementTokens))
@@ -227,9 +251,9 @@ public sealed class QuizDraft(QuizContext context)
     /// <summary>
     /// Ищет цитату в назначенном фрагменте и затем в остальных отрывках окна
     /// </summary>
-    private (Guid FragmentId, string Quote, bool Repaired) FindEvidence(string quote, int? assignedFragmentNumber)
+    private static (Guid FragmentId, string Quote, bool Repaired) FindEvidence(string quote, int? assignedFragmentNumber, SourceFragment[] fragments)
     {
-        foreach (var fragment in context.Fragments.OrderByDescending(item => item.Number == assignedFragmentNumber))
+        foreach (var fragment in fragments.OrderByDescending(item => item.Number == assignedFragmentNumber))
         {
             if (EvidenceQuote.FindIn(fragment.Text, quote) is string original)
                 return (fragment.Id, original, false);
@@ -240,17 +264,23 @@ public sealed class QuizDraft(QuizContext context)
             throw new GenerationException(message, "quote_not_found");
 
         var repairLimit = Math.Max(2, quote.Length / 20);
-        var hintLimit = quote.Length * 2 / 5;
-        var matches = context.Fragments.SelectMany(fragment => EvidenceQuote.FindNearMatches(fragment, quote, Math.Max(repairLimit + 1, hintLimit))).ToArray();
+        var matches = fragments.SelectMany(fragment => EvidenceQuote.FindNearMatches(fragment, quote, repairLimit + 1)).ToArray();
         if (matches.Length > 0)
         {
             var best = matches.MinBy(match => (match.Distance, match.LengthDifference));
             if (best.Distance <= repairLimit && !matches.Any(match => match.Distance <= best.Distance + 1 && !best.IsSamePassage(match)))
                 return (best.Fragment.Id, best.Read(), true);
-            if (best.Distance <= hintLimit)
-                throw new GenerationException(message, "quote_not_found", $"""{message} Copy this closest source passage exactly: "{best.Read(300)}".""");
         }
         throw new GenerationException(message, "quote_not_found");
+    }
+
+    /// <summary>
+    /// Отклоняет цитату, превышающую ограничение на длину
+    /// </summary>
+    private static void CheckQuoteLength(int length)
+    {
+        if (length > MaxQuoteLength)
+            throw new GenerationException("Quote only the single sentence that supports the fact.", "quote_too_long");
     }
 
     /// <summary>

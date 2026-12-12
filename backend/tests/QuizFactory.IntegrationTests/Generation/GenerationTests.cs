@@ -8,6 +8,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.EntityFrameworkCore;
 using QuizFactory.Application.Common.Interfaces;
 using QuizFactory.Application.Features.Generation;
+using QuizFactory.Application.Features.Topics;
 using QuizFactory.Domain.Entities;
 using QuizFactory.Domain.Enums;
 using QuizFactory.Domain.ValueObjects;
@@ -40,7 +41,7 @@ public sealed class GenerationTests(PostgresFixture fixture) : IClassFixture<Pos
             db.AddRange(topic, stale);
             await db.SaveChangesAsync();
         }
-        var model = new StubGenerator { Defect = "multiple" };
+        var model = new StubGenerator { Defect = "deep_dive" };
         await using var app = fixture.CreateFactory().WithWebHostBuilder(builder => builder.UseSetting("Generation:MinTextLength", "1")
             .UseSetting("Llm:BaseUrl", "http://localhost/v1").UseSetting("Llm:Model", "test")
             .ConfigureServices(services => services.AddSingleton<IQuestionGenerator>(model).AddSingleton(new Random(17))));
@@ -50,12 +51,32 @@ public sealed class GenerationTests(PostgresFixture fixture) : IClassFixture<Pos
         Assert.Equal("Failed", failed.State);
         Assert.True(failed.Stage == "Validating", failed.Error);
         Assert.Equal(5, failed.CompletedQuizzes);
-        Assert.Contains("Quick Facts, question 1: The evidence quote", failed.Error);
-        Assert.Contains("Deep Dive, question 1: Incorrect mechanic or difficulty.", failed.Error);
-        Assert.Empty(failed.Quizzes);
+        Assert.Equal(4, failed.Quizzes.Length);
+        var failure = Assert.Single(failed.FailedQuizzes);
+        Assert.Equal("DeepDive", failure.Kind);
+        Assert.Equal(new QuizFailureReason("bad_slot", "Incorrect mechanic or difficulty.", 1), Assert.Single(failure.Reasons));
+        var details = (await client.GetFromJsonAsync<TopicDetailsDto>($"/topics/{topic.Id}"))!;
+        Assert.Equal(failed.Quizzes, details.LatestGenerationJob!.Quizzes);
+        Assert.Equal(failure.Kind, Assert.Single(details.LatestGenerationJob.FailedQuizzes).Kind);
+        Assert.Equal(failure.Reasons, Assert.Single(details.LatestGenerationJob.FailedQuizzes).Reasons);
+        Assert.Equal(4, details.Quizzes.Count);
         var corrections = model.Requests.Skip(5).ToArray();
-        Assert.Equal(["QuickFacts", "DeepDive", "QuickFacts", "DeepDive"], corrections.Select(request => request.UserPrompt.Split('\n')[0].Trim().Split(' ')[1]));
-        Assert.All(corrections, request => Assert.DoesNotContain("\"slot\":2", request.UserPrompt));
+        Assert.Equal([1, 2], corrections.Select(request => request.RegenerationRound));
+        Assert.All(corrections, request =>
+        {
+            Assert.StartsWith("QUIZ_KIND: DeepDive", request.UserPrompt);
+            Assert.Equal([1], RequestedSlots(request));
+        });
+        await using (var update = app.Services.CreateAsyncScope())
+        {
+            var db = update.ServiceProvider.GetRequiredService<QuizFactoryDbContext>();
+            var storedTopic = await db.Set<Topic>().SingleAsync(item => item.Id == topic.Id);
+            var saved = await db.Set<Quiz>().Where(quiz => quiz.GenerationJobId == stale.Id).ToArrayAsync();
+            Assert.Equal(4, saved.Length);
+            saved.Single(quiz => quiz.Kind == QuizKind.QuickFacts).MarkReady();
+            storedTopic.AddSnapshot(source.Url, source.RetrievedAt.AddMinutes(1), source.Fragments, []);
+            await db.SaveChangesAsync();
+        }
         model.Requests.Clear();
         model.Defect = null;
         var retry = await client.PostAsync(path + "/retry", null);
@@ -64,13 +85,17 @@ public sealed class GenerationTests(PostgresFixture fixture) : IClassFixture<Pos
         var completed = await WaitAsync(client, path);
         Assert.Equal("Completed", completed.State);
         Assert.Equal(5, completed.Quizzes.Length);
-        Assert.Equal(5, model.Requests.Count);
+        Assert.Empty(completed.FailedQuizzes);
+        Assert.All(failed.Quizzes, link => Assert.Contains(link, completed.Quizzes));
+        Assert.StartsWith("QUIZ_KIND: DeepDive", Assert.Single(model.Requests).UserPrompt);
         Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsync(path + "/retry", null)).StatusCode);
 
         await using var read = app.Services.CreateAsyncScope();
         var context = read.ServiceProvider.GetRequiredService<QuizFactoryDbContext>();
         var quizzes = await context.Set<Quiz>().AsNoTracking().Where(q => q.GenerationJobId == stale.Id).ToArrayAsync();
         Assert.Equal(5, quizzes.Length);
+        Assert.All(quizzes, quiz => Assert.Equal(source.Id, quiz.SourceSnapshotId));
+        Assert.Equal(QuizStatus.ReadyForPublication, quizzes.Single(quiz => quiz.Kind == QuizKind.QuickFacts).Status);
         var questions = quizzes.SelectMany(q => q.Questions).Select(q => q.Content).ToArray();
         var indices = questions.Where(q => q.Mechanic != Mechanic.TrueFalse).Select(q =>
         {
@@ -81,15 +106,18 @@ public sealed class GenerationTests(PostgresFixture fixture) : IClassFixture<Pos
         Assert.All(questions.Where(q => q.Mechanic == Mechanic.TrueFalse), q => Assert.Equal(["True", "False"], q.Options.Select(o => o.Text)));
         Assert.All(questions.Where(q => q.Mechanic == Mechanic.ImageReveal), q => Assert.Equal(source.Images.Single(i => i.Id == q.ImageId).Description, q.EvidenceQuote));
 
+        var (otherTopic, _) = StubGenerator.CreateTopic();
+        context.Add(otherTopic);
+        await context.SaveChangesAsync();
         model.Defect = "length";
-        var results = await Task.WhenAll(Enumerable.Range(0, 2).Select(_ => client.PostAsync($"/topics/{topic.Id}/generate", null)));
+        var results = await Task.WhenAll(Enumerable.Range(0, 2).Select(_ => client.PostAsync($"/topics/{otherTopic.Id}/generate", null)));
         var queued = Assert.Single(results, item => item.StatusCode == HttpStatusCode.Accepted);
         Assert.Single(results, item => item.StatusCode == HttpStatusCode.Conflict);
         var truncated = await WaitAsync(client, queued.Headers.Location!.ToString());
         Assert.Equal("Generating", truncated.Stage);
         Assert.Equal(0, truncated.CompletedQuizzes);
         Assert.Contains("Llm__MaxTokens", truncated.Error);
-        Assert.Equal(6, model.Requests.Count);
+        Assert.Equal(2, model.Requests.Count);
     }
 
     /// <summary>
@@ -119,7 +147,7 @@ public sealed class GenerationTests(PostgresFixture fixture) : IClassFixture<Pos
         var job = await WaitAsync(client, response.Headers.Location!.ToString());
 
         Assert.Equal(5, job.CompletedQuizzes);
-        Assert.Equal(5 + Math.Min(limit, 2), model.Requests.Count);
+        Assert.Equal(5 + (limit > 0 ? 2 : 0) + (limit > 1 ? 1 : 0), model.Requests.Count);
         var validationLogs = log.Messages.Where(entry => entry.Message.Contains("rejected slots", StringComparison.Ordinal)).ToArray();
         Assert.Equal(5 + Math.Min(limit, 2), validationLogs.Length);
         Assert.All(validationLogs, entry =>
@@ -135,19 +163,22 @@ public sealed class GenerationTests(PostgresFixture fixture) : IClassFixture<Pos
         var quickFactsTexts = Enumerable.Range(1, 6).Select(slot => $"QuickFacts question {slot}");
         if (limit > 0)
         {
-            Assert.Equal([1, 2], RequestedSlots(model.Requests[5]));
-            var accepted = AcceptedTexts(model.Requests[5]);
-            Assert.Equal(quickFactsTexts.Skip(2), accepted.Order());
+            Assert.Equal([1], RequestedSlots(model.Requests[5]));
+            Assert.Equal([2], RequestedSlots(model.Requests[6]));
+            Assert.Equal(quickFactsTexts.Skip(2), AcceptedTexts(model.Requests[5]).Order());
+            Assert.Equal(quickFactsTexts.Except(["QuickFacts question 2"]), AcceptedTexts(model.Requests[6]).Order());
+            Assert.All(model.Requests.Skip(5).Take(2), request => Assert.Equal(1, request.RegenerationRound));
         }
         if (limit >= 2)
         {
-            var correction = model.Requests[6];
+            var correction = model.Requests[7];
             Assert.Equal([2], RequestedSlots(correction));
+            Assert.Equal(2, correction.RegenerationRound);
             var accepted = AcceptedTexts(correction);
             Assert.Equal(quickFactsTexts.Except(["QuickFacts question 2"]), accepted.Order());
             var rejection = Assert.Single(PromptField(correction, "REJECTION_REASONS").EnumerateArray());
             Assert.Equal(2, rejection.GetProperty("slot").GetInt32());
-            Assert.Equal("Duplicate of slot 1: \"QuickFacts question 1\". Write a question about a different fact from a different part of the material.",
+            Assert.Equal("Duplicate of question 1. Write a question about a different fact.",
                 rejection.GetProperty("reason").GetString());
             Assert.Equal("Completed", job.State);
             Assert.Null(job.Error);
@@ -157,15 +188,15 @@ public sealed class GenerationTests(PostgresFixture fixture) : IClassFixture<Pos
 
         Assert.Equal("Failed", job.State);
         Assert.Equal("Validating", job.Stage);
-        Assert.Empty(job.Quizzes);
+        Assert.Equal(4, job.Quizzes.Length);
+        var reasons = Assert.Single(job.FailedQuizzes, failure => failure.Kind == "QuickFacts").Reasons;
         if (limit == 0)
         {
-            Assert.Contains("Quick Facts, question 1: The evidence quote", job.Error);
-            Assert.Contains("Quick Facts, question 2: Incorrect mechanic or difficulty.", job.Error);
+            Assert.Equal(["quote_not_found", "bad_slot"], reasons.Select(reason => reason.Code));
         }
         else
         {
-            Assert.Equal("Quick Facts, question 2: duplicate of question 1.", job.Error);
+            Assert.Equal("duplicate_text", Assert.Single(reasons).Code);
         }
     }
 
@@ -216,11 +247,11 @@ public sealed class GenerationTests(PostgresFixture fixture) : IClassFixture<Pos
     private static int[] RequestedSlots(QuestionRequest request) => PromptField(request, "SLOTS").EnumerateArray().Select(item => item.GetProperty("slot").GetInt32()).ToArray();
 
     /// <summary>
-    /// Проверяет наличие цитат и читает тексты принятых вопросов из запроса
+    /// Читает тексты принятых вопросов из запроса и проверяет отсутствие цитат
     /// </summary>
     private static string[] AcceptedTexts(QuestionRequest request) => [.. PromptField(request, "ACCEPTED_QUESTIONS").EnumerateArray().Select(item =>
     {
-        Assert.False(string.IsNullOrWhiteSpace(item.GetProperty("evidenceQuote").GetString()));
+        Assert.False(item.TryGetProperty("evidenceQuote", out _));
         return item.GetProperty("text").GetString()!;
     })];
 
@@ -235,17 +266,17 @@ public sealed class GenerationTests(PostgresFixture fixture) : IClassFixture<Pos
     }
 
     /// <summary>
-    /// Ошибка записи последнего типа откатывает все пять викторин
+    /// Ошибка записи первого квиза позволяет сохранить последующие типы
     /// </summary>
     [Fact]
-    public async Task RollsBackEntireBatch()
+    public async Task ContinuesSavingAfterAQuizWriteFails()
     {
         var (topic, _) = StubGenerator.CreateTopic();
         await using var scope = fixture.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<QuizFactoryDbContext>();
         db.Add(topic);
         await db.SaveChangesAsync();
-        var kind = (int)QuizKind.MixedChallenge;
+        var kind = (int)QuizKind.QuickFacts;
         var check = FormattableString.Invariant($"""ALTER TABLE "Quizzes" ADD CONSTRAINT fail_test_batch CHECK ("TopicId" <> '{topic.Id}' OR "Kind" <> {kind})""");
         await db.Database.ExecuteSqlRawAsync(check);
         await using var app = fixture.CreateFactory().WithWebHostBuilder(builder => builder.UseSetting("Generation:MinTextLength", "1")
@@ -256,8 +287,63 @@ public sealed class GenerationTests(PostgresFixture fixture) : IClassFixture<Pos
         var failed = await WaitAsync(client, response.Headers.Location!.ToString());
         Assert.Equal("Saving", failed.Stage);
         Assert.Equal("Failed", failed.State);
-        Assert.Empty(failed.Quizzes);
-        Assert.False(await db.Set<Quiz>().AnyAsync(quiz => quiz.TopicId == topic.Id));
+        Assert.Equal(4, failed.Quizzes.Length);
+        Assert.DoesNotContain(failed.Quizzes, quiz => quiz.Kind == "QuickFacts");
+        var failure = Assert.Single(failed.FailedQuizzes);
+        Assert.Equal("QuickFacts", failure.Kind);
+        Assert.Equal("save_failed", Assert.Single(failure.Reasons).Code);
+        Assert.Equal(4, await db.Set<Quiz>().CountAsync(quiz => quiz.TopicId == topic.Id));
+    }
+
+    /// <summary>
+    /// Восстанавливает прерванную запись с учётом уже сохранённых типов
+    /// </summary>
+    [Theory]
+    [InlineData(4)]
+    [InlineData(5)]
+    public async Task RecoversInterruptedSaving(int savedCount)
+    {
+        var (topic, source) = StubGenerator.CreateTopic();
+        var job = new GenerationJob(topic.Id);
+        var kinds = Enum.GetValues<QuizKind>();
+        job.Start();
+        job.SourcesFetched(source);
+        foreach (var _ in kinds)
+            job.RecordQuiz();
+        job.Generated();
+        job.Validated();
+
+        var model = new StubGenerator();
+        var random = new Random(11);
+        var saved = new List<Quiz>();
+        foreach (var kind in kinds.Take(savedCount))
+        {
+            var context = QuizContext.Create(source, kind, 8000, random);
+            var draft = new QuizDraft(context);
+            draft.Accept(await model.GenerateAsync(QuestionPrompt.Build(topic.Title, "English", context, [], []), default), source, []);
+            saved.Add(draft.CreateQuiz(source, job.Id, random));
+        }
+        model.Requests.Clear();
+        await using (var scope = fixture.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<QuizFactoryDbContext>();
+            db.AddRange(topic, job);
+            db.AddRange(saved);
+            await db.SaveChangesAsync();
+        }
+
+        await using var app = fixture.CreateFactory().WithWebHostBuilder(builder => builder.UseSetting("Generation:MinTextLength", "1")
+            .UseSetting("Llm:BaseUrl", savedCount == 4 ? "http://localhost/v1" : "").UseSetting("Llm:Model", "test")
+            .ConfigureServices(services => services.AddSingleton<IQuestionGenerator>(model)));
+        using var client = app.CreateClient();
+        var completed = await WaitAsync(client, $"/jobs/{job.Id}");
+        Assert.Equal("Completed", completed.State);
+        Assert.Equal(5, completed.Quizzes.Length);
+        Assert.All(saved, quiz => Assert.Contains(completed.Quizzes, link => link.Id == quiz.Id));
+        if (savedCount == 4)
+            Assert.StartsWith("QUIZ_KIND: MixedChallenge", Assert.Single(model.Requests).UserPrompt);
+        else
+            Assert.Empty(model.Requests);
     }
 
     /// <summary>

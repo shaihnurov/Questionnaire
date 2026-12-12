@@ -1,4 +1,6 @@
+using System.Collections.Immutable;
 using QuizFactory.Domain.Enums;
+using QuizFactory.Domain.ValueObjects;
 
 namespace QuizFactory.Domain.Entities;
 
@@ -23,12 +25,17 @@ public sealed class GenerationJob : AggregateRoot
     public string? Error { get; private set; }
 
     /// <summary>
+    /// Несохранённые типы с причинами отказа
+    /// </summary>
+    public ImmutableArray<FailedQuiz> FailedQuizzes { get; private set; } = [];
+
+    /// <summary>
     /// Состояние выполнения задания
     /// </summary>
     public GenerationState State { get; private set; }
 
     /// <summary>
-    /// Количество полученных основных ответов модели
+    /// Количество ранее сохранённых квизов и новых основных ответов модели
     /// </summary>
     public int CompletedQuizzes { get; private set; }
 
@@ -55,11 +62,12 @@ public sealed class GenerationJob : AggregateRoot
     /// <summary>
     /// Начинает генерацию с подготовки источников
     /// </summary>
-    public void Start()
+    public void Start(int savedQuizzes = 0)
     {
         if (State != GenerationState.Pending)
             throw new InvalidOperationException("Only pending jobs can start.");
 
+        CompletedQuizzes = savedQuizzes;
         State = GenerationState.Running;
         Touch();
     }
@@ -115,17 +123,30 @@ public sealed class GenerationJob : AggregateRoot
     /// </summary>
     public void Complete(SourceSnapshot source, IEnumerable<Quiz> quizzes)
     {
-        RequireStage(GenerationStage.Saving);
+        RequireStage(Stage == GenerationStage.FetchingSources ? GenerationStage.FetchingSources : GenerationStage.Saving);
 
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(quizzes);
         var batch = quizzes.ToArray();
-        if (batch.Length != Enum.GetValues<QuizKind>().Length || batch.Select(quiz => quiz.Kind).Distinct().Count() != batch.Length ||
-            batch.Any(quiz => quiz.TopicId != TopicId || quiz.SourceSnapshotId != source.Id || quiz.Status != QuizStatus.Draft))
-            throw new ArgumentException("A complete set of distinct draft quizzes from the job snapshot is required.", nameof(quizzes));
+        if (batch.Length != Enum.GetValues<QuizKind>().Length || !batch.Select(quiz => quiz.Kind).ToHashSet().SetEquals(Enum.GetValues<QuizKind>()) ||
+            batch.Any(quiz => quiz.TopicId != TopicId || quiz.SourceSnapshotId != source.Id || quiz.GenerationJobId != Id))
+            throw new ArgumentException("A complete set of quizzes from the job snapshot is required.", nameof(quizzes));
 
+        Stage = GenerationStage.Saving;
+        CompletedQuizzes = batch.Length;
         State = GenerationState.Completed;
         Touch();
+    }
+
+    /// <summary>
+    /// Завершает частично выполненное задание после независимых записей
+    /// </summary>
+    public void FailQuizzes(ImmutableArray<FailedQuiz> failures, bool savingFailed)
+    {
+        RequireStage(GenerationStage.Saving);
+        FailedQuizzes = failures;
+        Stage = savingFailed ? GenerationStage.Saving : GenerationStage.Validating;
+        Fail(savingFailed ? "One or more quizzes could not be saved." : "One or more quizzes did not pass validation.");
     }
 
     /// <summary>
@@ -143,13 +164,13 @@ public sealed class GenerationJob : AggregateRoot
     /// <summary>
     /// Возвращает задание в очередь с первого этапа
     /// </summary>
-    public void Retry()
+    public void Retry(int savedQuizzes = 0)
     {
         if (State != GenerationState.Failed)
             throw new InvalidOperationException("Only failed jobs can be retried.");
 
         QueuedAt = DateTimeOffset.UtcNow;
-        Requeue();
+        Requeue(savedQuizzes);
     }
 
     /// <summary>
@@ -158,16 +179,17 @@ public sealed class GenerationJob : AggregateRoot
     public void Recover()
     {
         RequireStage(Stage);
-        Requeue();
+        Requeue(0);
     }
 
     /// <summary>
     /// Сбрасывает состояние выполнения
     /// </summary>
-    private void Requeue()
+    private void Requeue(int savedQuizzes)
     {
-        CompletedQuizzes = 0;
+        CompletedQuizzes = savedQuizzes;
         Error = null;
+        FailedQuizzes = [];
         Stage = GenerationStage.FetchingSources;
         State = GenerationState.Pending;
         Touch();

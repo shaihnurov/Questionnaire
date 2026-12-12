@@ -89,7 +89,7 @@ From the `backend/` directory, run `dotnet run --project src/QuizFactory.Api`. T
 
 - `GET /generation/status` возвращает `isConfigured` и причину недоступности.
 - `POST /topics/{id}/generate` и `POST /jobs/{id}/retry` возвращают 202, `jobId` и Location. Повтор сохраняет идентификатор.
-- `GET /jobs/{id}` возвращает состояние, этап, ошибку, `completedQuizzes`, `totalQuizzes` и ссылки на результат. В деталях темы доступно `latestGenerationJob`.
+- `GET /jobs/{id}` и `latestGenerationJob` в деталях темы возвращают состояние, этап, `error`, `completedQuizzes`, `totalQuizzes`, ссылки `quizzes` во всех состояниях и `failedQuizzes` с типами и причинами отказа. Причина содержит `code`, `message` и номер вопроса `slot`, если он применим. Счётчик `completedQuizzes` учитывает ранее сохранённые квизы и полученные основные ответы текущей попытки.
 - Ошибки постановки в очередь возвращаются как ProblemDetails. При конфликте активного задания ответ содержит его `jobId`. Нет модели — 503, недостаточно материалов — 422, конфликт состояния — 409, неизвестная тема или задание — 404.
 - Клиент использует Chat Completions и строгую JSON Schema. Только при явном отказе в поддержке схемы клиент повторяет запрос со схемой в инструкции. В этом режиме разрешены внешний блок Markdown и ведущий блок рассуждений. Проверка полей одинакова в обоих режимах.
 

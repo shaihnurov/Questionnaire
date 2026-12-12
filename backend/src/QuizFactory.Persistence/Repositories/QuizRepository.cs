@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using QuizFactory.Application.Common.Interfaces.Repositories;
 using QuizFactory.Application.Features.Quizzes;
 using QuizFactory.Domain.Entities;
@@ -9,7 +10,7 @@ namespace QuizFactory.Persistence.Repositories;
 /// <summary>
 /// Репозиторий викторин в PostgreSQL
 /// </summary>
-internal sealed class QuizRepository(QuizFactoryDbContext db) : IQuizRepository
+internal sealed class QuizRepository(QuizFactoryDbContext db, DbContextOptions<QuizFactoryDbContext> options, ILogger<QuizRepository> logger) : IQuizRepository
 {
     /// <summary>
     /// Загружает викторину с вопросами
@@ -22,6 +23,27 @@ internal sealed class QuizRepository(QuizFactoryDbContext db) : IQuizRepository
     /// </summary>
     public async Task<IReadOnlyList<Quiz>> GetByTopicAsync(Guid topicId, CancellationToken cancellationToken) =>
         await db.Set<Quiz>().Where(quiz => quiz.TopicId == topicId).OrderBy(quiz => quiz.Kind).ThenBy(quiz => quiz.Id).ToListAsync(cancellationToken);
+
+    /// <inheritdoc/>
+    public async Task<IReadOnlyList<Quiz>> GetByGenerationJobAsync(Guid jobId, CancellationToken cancellationToken) =>
+        await db.Set<Quiz>().AsNoTracking().Where(quiz => quiz.GenerationJobId == jobId).OrderBy(quiz => quiz.Kind).ToListAsync(cancellationToken);
+
+    /// <inheritdoc/>
+    public async Task<bool> TrySaveGeneratedAsync(Quiz quiz, CancellationToken cancellationToken)
+    {
+        await using var saveContext = new QuizFactoryDbContext(options);
+        saveContext.Add(quiz);
+        try
+        {
+            await saveContext.SaveChangesAsync(cancellationToken);
+            return true;
+        }
+        catch (DbUpdateException)
+        {
+            logger.LogWarning("Could not save quiz {QuizKind} for generation job {JobId}", quiz.Kind, quiz.GenerationJobId);
+            return false;
+        }
+    }
 
     /// <inheritdoc/>
     public async Task<QuizDetailsDto?> ReadEditorQuizAsync(Guid id, CancellationToken cancellationToken)

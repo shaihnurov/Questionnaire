@@ -80,8 +80,8 @@ internal sealed class StubGenerator : IQuestionGenerator
                         first["evidenceQuote"] = "Altered";
                         questions[1]!["difficulty"] = 3;
                     }
-                    else if (questions.Count == 2)
-                        questions[1]!["text"] = first["text"]!.DeepClone();
+                    else if (request.RegenerationRound == 1 && (int)first["slot"]! == 2)
+                        first["text"] = "QuickFacts question 1";
                     break;
                 case "duplicate": first["options"]![1]!["text"] = " alpha "; break;
                 case "mechanic": first["mechanic"] = "ImageReveal"; break;
@@ -97,7 +97,7 @@ internal sealed class StubGenerator : IQuestionGenerator
         }
         if (Defect == "image" && kind == "PictureGuess")
             first["imageNumber"] = 99;
-        if (Defect == "multiple" && kind == "DeepDive")
+        if (Defect is "multiple" or "deep_dive" && kind == "DeepDive")
             first["difficulty"] = 3;
         if (Defect == "repeated" && kind == "DeepDive")
             first["text"] = "QuickFacts question 1";

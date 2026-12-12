@@ -3,6 +3,6 @@ using QuizFactory.Domain.Enums;
 namespace QuizFactory.Application.Features.Generation;
 
 /// <summary>
-/// Принятый вопрос с исходной позицией и цитатой для последующих раундов
+/// Текст принятого вопроса с исходной позицией для поиска дублей
 /// </summary>
-public sealed record AcceptedQuestion(QuizKind Kind, int Slot, Mechanic Mechanic, string Text, string EvidenceQuote);
+public sealed record AcceptedQuestion(QuizKind Kind, int Slot, Mechanic Mechanic, string Text);

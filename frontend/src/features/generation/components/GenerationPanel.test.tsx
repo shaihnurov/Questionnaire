@@ -25,13 +25,27 @@ const running: Job = {
   totalQuizzes: 5,
   error: null,
   quizzes: [],
+  failedQuizzes: [],
 }
 const failed: Job = {
   ...running,
   stage: 'Validating',
   state: 'Failed',
-  error: 'Duplicate question text.',
+  error: 'One or more quizzes did not pass validation.',
   completedQuizzes: 5,
+  quizzes: [{ id: 'quiz-facts', kind: 'QuickFacts' }],
+  failedQuizzes: [
+    {
+      kind: 'DeepDive',
+      reasons: [
+        {
+          slot: 2,
+          code: 'duplicate_text',
+          message: 'Duplicate question text.',
+        },
+      ],
+    },
+  ],
 }
 const completed: Job = {
   ...running,
@@ -102,7 +116,7 @@ describe('Quiz generation', () => {
       'aria-valuenow',
       '2',
     )
-    await screen.findByText('5 quiz drafts created', {}, { timeout: 3500 })
+    await screen.findByText('5 quizzes saved', {}, { timeout: 3500 })
     await new Promise((resolve) => setTimeout(resolve, 2200))
     expect(getJob).toHaveBeenCalledTimes(2)
     expect(screen.getByRole('button', { name: 'Generate again' })).toBeEnabled()
@@ -116,16 +130,24 @@ describe('Quiz generation', () => {
     expect(enqueue).not.toHaveBeenCalled()
   })
 
-  it('restarts a failed job with the same id and resets the progress', async () => {
-    vi.mocked(getJob).mockResolvedValue({ ...running, completedQuizzes: 0 })
+  it('retries the same job with progress from its saved quizzes', async () => {
+    vi.mocked(getJob).mockResolvedValue({
+      ...running,
+      completedQuizzes: 1,
+      quizzes: failed.quizzes,
+    })
     show(failed)
     expect(screen.getByRole('alert')).toHaveTextContent(
-      'Validating questions failed. Duplicate question text.',
+      'Validating questions failed. One or more quizzes did not pass validation.',
     )
+    expect(screen.getByText('Deep Dive')).toBeVisible()
+    expect(
+      screen.getByText('Question 2. Duplicate question text.'),
+    ).toBeVisible()
     const retry = screen.getByRole('button', { name: 'Retry' })
     await waitFor(() => expect(retry).toBeEnabled())
     fireEvent.click(retry)
-    expect(await screen.findByText(/Generating quiz 1 of 5/)).toBeVisible()
+    expect(await screen.findByText(/Generating quiz 2 of 5/)).toBeVisible()
     expect(vi.mocked(enqueue).mock.calls[0][0]).toEqual({
       topicId: 'topic-1',
       retryId: 'job-1',
@@ -142,7 +164,7 @@ describe('Quiz generation', () => {
       'Could not load generation progress.',
     )
     fireEvent.click(screen.getByRole('button', { name: 'Retry request' }))
-    expect(await screen.findByText('5 quiz drafts created')).toBeVisible()
+    expect(await screen.findByText('5 quizzes saved')).toBeVisible()
     expect(enqueue).not.toHaveBeenCalled()
   })
 

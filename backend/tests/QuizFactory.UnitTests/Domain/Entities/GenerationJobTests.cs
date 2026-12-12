@@ -46,11 +46,11 @@ public sealed class GenerationJobTests
             job.RecordQuiz();
         job.Generated();
         job.Validated();
-        var quizzes = Enum.GetValues<QuizKind>().Select(kind => DomainFixture.CreateQuiz(source, kind)).ToArray();
+        var quizzes = Enum.GetValues<QuizKind>().Select(kind => DomainFixture.CreateQuiz(source, kind, job.Id)).ToArray();
         Assert.Throws<ArgumentException>(() => job.Complete(source, quizzes[..4]));
         job.Complete(source, quizzes);
         Assert.Equal(GenerationState.Completed, job.State);
-        Assert.Throws<InvalidOperationException>(job.Retry);
+        Assert.Throws<InvalidOperationException>(() => job.Retry());
     }
 
     /// <summary>

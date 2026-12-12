@@ -1,7 +1,7 @@
 import { Card } from '@heroui/react'
 import { Link } from 'react-router'
 import type { QuizSummary } from '../api/quizzes'
-import { quizKindTitle } from '../model/quizKind'
+import { quizKindTitle } from '../../../shared/quizKind'
 import { QuizStatusBadge } from './QuizStatusBadge'
 
 const date = new Intl.DateTimeFormat('en-US', {

@@ -39,22 +39,22 @@ public sealed class ValidationTests
         var draft = new QuizDraft(context);
         List<AcceptedQuestion> accepted = [];
         if (defect == "repeated")
-            accepted.Add(new(QuizKind.QuickFacts, 1, Mechanic.MultipleChoice, "QuickFacts question 1", "Example quote"));
-        async Task GenerateAsync()
-        {
-            var prompt = QuestionPrompt.Build(topic.Title, "English", context, draft.Errors, accepted);
-            draft.Accept(await generator.GenerateAsync(prompt, default), source, accepted);
-        }
-        await GenerateAsync();
+            accepted.Add(new(QuizKind.QuickFacts, 1, Mechanic.MultipleChoice, "QuickFacts question 1"));
+        var initial = QuestionPrompt.Build(topic.Title, "English", context, [], []);
+        draft.Accept(await generator.GenerateAsync(initial, default), source, accepted);
         Assert.Equal(defect is "json" or "slot" ? 6 : 1, draft.Errors.Count);
         Assert.All(draft.Errors.Values, error => Assert.Equal(code, error.Code));
         if (defect == "repeated")
         {
-            Assert.Equal("duplicate of question 1 in Quick Facts.", draft.Errors[1].Message);
-            Assert.Contains("slot 1 in Quick Facts", draft.Errors[1].ModelReason);
+            Assert.StartsWith("Duplicate of question 1 in Quick Facts.", draft.Errors[1].Message);
         }
         generator.Defect = null;
-        await GenerateAsync();
+        foreach (var (slot, reason) in draft.Errors.ToArray())
+        {
+            var correction = draft.CorrectionContext(slot);
+            var prompt = QuestionPrompt.Build(topic.Title, "English", correction, new() { [slot] = reason }, accepted, 1);
+            draft.Accept(await generator.GenerateAsync(prompt, default), source, accepted, correction);
+        }
         Assert.Empty(draft.Errors);
         Assert.Equal(6, draft.CreateQuiz(source, Guid.NewGuid(), random).Questions.Count);
     }
@@ -103,10 +103,10 @@ public sealed class ValidationTests
     }
 
     /// <summary>
-    /// Отклоняет повтор цитаты при другом тексте вопроса и принимает новую цитату из того же фрагмента
+    /// Переносит отклонённую позицию в ближайший свободный фрагмент и проверяет только его
     /// </summary>
     [Fact]
-    public async Task RepairsRepeatedEvidenceWithSameAssignedFragment()
+    public async Task RepairsRepeatedEvidenceFromTheNearestUnusedFragment()
     {
         var (topic, source) = StubGenerator.CreateTopic();
         var context = QuizContext.Create(source, QuizKind.QuickFacts, 8000, new Random(5));
@@ -117,34 +117,66 @@ public sealed class ValidationTests
         var generator = new StubGenerator();
         var initial = await generator.GenerateAsync(QuestionPrompt.Build(topic.Title, "English", context, [], []), default);
         var firstQuote = source.Fragments[0].Text;
-        accepted.Add(new(QuizKind.DeepDive, 1, Mechanic.MultipleChoice, "Deep Dive question", firstQuote));
+        accepted.Add(new(QuizKind.DeepDive, 1, Mechanic.MultipleChoice, "Deep Dive question"));
         draft.Accept(initial, source, accepted);
 
         var error = Assert.Single(draft.Errors);
         Assert.Equal(2, error.Key);
         Assert.Equal("duplicate_quote", error.Value.Code);
         Assert.Equal("Same evidence quote as question 1. Use a different sentence or fact.", error.Value.Message);
-        var prompt = QuestionPrompt.Build(topic.Title, "English", context, draft.Errors, accepted);
+        var correctionContext = draft.CorrectionContext(2);
+        Assert.Equal(2, Assert.Single(correctionContext.Fragments).Number);
+        Assert.Empty(correctionContext.Images);
+        var prompt = QuestionPrompt.Build(topic.Title, "English", correctionContext, draft.Errors, accepted, 1);
+        Assert.DoesNotContain(firstQuote, prompt.UserPrompt);
+        Assert.Contains(source.Fragments[1].Text, prompt.UserPrompt);
         const string prefix = "ACCEPTED_QUESTIONS: ";
         var line = prompt.UserPrompt.Split('\n').Single(line => line.StartsWith(prefix, StringComparison.Ordinal));
         var acceptedJson = JsonNode.Parse(line[prefix.Length..])!.AsArray();
         Assert.Equal(5, acceptedJson.Count);
-        Assert.All(acceptedJson, item => Assert.Equal(2, item!.AsObject().Count));
+        Assert.All(acceptedJson, item => Assert.Single(item!.AsObject()));
         Assert.DoesNotContain("Deep Dive question", line);
-        var original = Assert.Single(acceptedJson, item => item!["text"]!.ToString() == "QuickFacts question 1")!;
-        Assert.Equal(firstQuote, original["evidenceQuote"]!.ToString());
+        Assert.Single(acceptedJson, item => item!["text"]!.ToString() == "QuickFacts question 1");
 
         var correction = await generator.GenerateAsync(prompt, default);
         var json = JsonNode.Parse(correction.Content)!;
         var question = Assert.Single(json["questions"]!.AsArray())!;
-        Assert.Equal(firstFragment, (int)question["fragmentNumber"]!);
-        question["evidenceQuote"] = firstQuote.Replace(" ", "  ", StringComparison.Ordinal);
-        draft.Accept(correction with { Content = json.ToJsonString() }, source, accepted);
-        Assert.Equal(error.Value, draft.Errors[2]);
+        Assert.Equal(2, (int)question["fragmentNumber"]!);
+        question["evidenceQuote"] = "Record 01 describes a distinct event. A separate fact never given here.";
+        draft.Accept(correction with { Content = json.ToJsonString() }, source, accepted, correctionContext);
+        Assert.Equal("quote_not_found", draft.Errors[2].Code);
 
-        question["evidenceQuote"] = "The account includes two sentences.";
-        draft.Accept(correction with { Content = json.ToJsonString() }, source, accepted);
+        draft.Accept(correction, source, accepted, correctionContext);
         Assert.Empty(draft.Errors);
+    }
+
+    /// <summary>
+    /// Считает фактически использованные фрагменты и выбирает меньший номер при равенстве
+    /// </summary>
+    [Theory]
+    [InlineData(false, 1)]
+    [InlineData(true, 3)]
+    public async Task PicksTheLeastUsedFragment(bool everyFragmentUsed, int expected)
+    {
+        var (topic, original) = StubGenerator.CreateTopic();
+        var fragments = original.Fragments.Take(3).ToArray();
+        var context = new QuizContext(QuizKind.QuickFacts, fragments, [],
+            [new(1, "MultipleChoice", 1, null, null, 2), new(2, "MultipleChoice", 1, null, null, 2),
+             new(3, "MultipleChoice", 2, null, null, 2), new(4, "MultipleChoice", 2, null, null, 2),
+             new(5, "MultipleChoice", 3, null, null, 2), new(6, "MultipleChoice", 3, null, null, 2)]);
+        var prompt = QuestionPrompt.Build(topic.Title, "English", context, [], []);
+        var response = await new StubGenerator().GenerateAsync(prompt, default);
+        var json = JsonNode.Parse(response.Content)!;
+        var questions = json["questions"]!.AsArray();
+        questions[1]!["evidenceQuote"] = "Record 02 describes a distinct event.";
+        questions[2]!["evidenceQuote"] = everyFragmentUsed ? fragments[0].Text : "Missing proof";
+        questions[3]!["evidenceQuote"] = everyFragmentUsed ? "Record 01 describes a distinct event." : "Missing proof";
+        questions[4]!["evidenceQuote"] = everyFragmentUsed ? fragments[2].Text : "Missing proof";
+        questions[5]!["evidenceQuote"] = "Missing proof";
+        var draft = new QuizDraft(context);
+        draft.Accept(response with { Content = json.ToJsonString() }, original, []);
+
+        Assert.Equal(expected, Assert.Single(draft.CorrectionContext(6).Fragments).Number);
     }
 
     /// <summary>
@@ -271,7 +303,6 @@ public sealed class ValidationTests
         var rejection = Assert.Single(draft.Errors).Value;
         Assert.Equal("quote_not_found", rejection.Code);
         Assert.Equal(0, draft.RepairedQuoteCount);
-        Assert.Null(rejection.ModelReason);
         Assert.Equal(rejection.Message, Assert.Single(ReadPromptArray(prompt, "REJECTION_REASONS"))!["reason"]!.ToString());
     }
 
@@ -283,11 +314,10 @@ public sealed class ValidationTests
     [InlineData("The  bright lantarn glows.", "The bright lantern glows.", 1)]
     public async Task AcceptsQuoteAtLengthBoundary(string modelQuote, string sourceQuote, int repairs)
     {
-        var (draft, prompt) = await ValidateQuoteAsync(modelQuote, sourceQuote);
+        var (draft, _) = await ValidateQuoteAsync(modelQuote, sourceQuote);
 
         Assert.Empty(draft.Errors);
         Assert.Equal(repairs, draft.RepairedQuoteCount);
-        Assert.Equal(sourceQuote, Assert.Single(ReadPromptArray(prompt, "ACCEPTED_QUESTIONS"))!["evidenceQuote"]!.ToString());
     }
 
     /// <summary>
@@ -298,15 +328,14 @@ public sealed class ValidationTests
     {
         var modelQuote = new string('a', 25);
         var closest = new string('a', 24) + "Z";
-        var (draft, prompt) = await ValidateQuoteAsync(modelQuote, closest + "ZZ");
+        var (draft, _) = await ValidateQuoteAsync(modelQuote, closest + "ZZ");
 
         Assert.Empty(draft.Errors);
         Assert.Equal(1, draft.RepairedQuoteCount);
-        Assert.Equal(closest, Assert.Single(ReadPromptArray(prompt, "ACCEPTED_QUESTIONS"))!["evidenceQuote"]!.ToString());
     }
 
     /// <summary>
-    /// Отклоняет близкие по расстоянию отрывки и отправляет ближайший только модели
+    /// Отклоняет близкие по расстоянию отрывки без пересылки цитаты в причине
     /// </summary>
     [Theory]
     [InlineData("A herald marked the reference with a section sign (§).")]
@@ -321,43 +350,58 @@ public sealed class ValidationTests
         Assert.Equal("quote_not_found", rejection.Code);
         Assert.Equal(0, draft.RepairedQuoteCount);
         Assert.DoesNotContain(closest, rejection.Message);
-        Assert.Contains($"Copy this closest source passage exactly: \"{closest}\"", rejection.ModelReason);
-        Assert.Equal(rejection.ModelReason, Assert.Single(ReadPromptArray(prompt, "REJECTION_REASONS"))!["reason"]!.ToString());
+        Assert.Equal(rejection.Message, Assert.Single(ReadPromptArray(prompt, "REJECTION_REASONS"))!["reason"]!.ToString());
     }
 
     /// <summary>
-    /// Ограничивает подсказку и проверяет порог сходства 60 процентов
+    /// Проверяет длину ответа модели и подстроки, полученной после нормализации или исправления
     /// </summary>
     [Theory]
-    [InlineData(132, true)]
-    [InlineData(133, false)]
-    public async Task IncludesOnlySimilarSourcePassages(int edits, bool hasHint)
+    [InlineData(400, "MultipleChoice", false, false)]
+    [InlineData(401, "MultipleChoice", false, false)]
+    [InlineData(400, "TrueFalse", false, false)]
+    [InlineData(401, "TrueFalse", false, false)]
+    [InlineData(401, "MultipleChoice", true, false)]
+    [InlineData(401, "TrueFalse", true, true)]
+    public async Task EnforcesQuoteLength(int length, string mechanic, bool normalizeSpaces, bool repair)
     {
-        var quote = new string('a', edits) + new string('b', 330 - edits);
-        var modelQuote = new string('x', edits) + quote[edits..];
-        var (draft, _) = await ValidateQuoteAsync(modelQuote, quote);
+        var spaces = normalizeSpaces ? new string(' ', 10) : " ";
+        var quote = new string('a', length - spaces.Length - 2) + spaces + "Z.";
+        var modelQuote = quote.Replace(spaces, " ", StringComparison.Ordinal);
+        if (repair)
+            modelQuote = modelQuote.Replace("Z.", "Y.", StringComparison.Ordinal);
+        var (draft, _) = await ValidateQuoteAsync(mechanic, modelQuote, [quote]);
+        if (length <= 400)
+        {
+            Assert.Empty(draft.Errors);
+            return;
+        }
         var rejection = Assert.Single(draft.Errors).Value;
-
-        Assert.Equal("quote_not_found", rejection.Code);
-        if (hasHint)
-            Assert.EndsWith($"\"{quote[..300]}\".", rejection.ModelReason);
-        else
-            Assert.Null(rejection.ModelReason);
+        Assert.Equal("quote_too_long", rejection.Code);
+        Assert.Equal("Quote only the single sentence that supports the fact.", rejection.Message);
     }
 
     /// <summary>
     /// Проверяет цитату по заданным фрагментам окна и собирает запрос исправления
     /// </summary>
-    private static async Task<(QuizDraft Draft, QuestionRequest Prompt)> ValidateQuoteAsync(string modelQuote, params string[] passages)
+    private static Task<(QuizDraft Draft, QuestionRequest Prompt)> ValidateQuoteAsync(string modelQuote, params string[] passages) =>
+        ValidateQuoteAsync("MultipleChoice", modelQuote, passages);
+
+    /// <summary>
+    /// Проверяет цитату для указанной механики
+    /// </summary>
+    private static async Task<(QuizDraft Draft, QuestionRequest Prompt)> ValidateQuoteAsync(string mechanic, string modelQuote, string[] passages)
     {
         var (topic, original) = StubGenerator.CreateTopic();
         var fragments = passages.Select((passage, index) => original.Fragments[index] with { Text = passage }).ToArray();
         var source = topic.AddSnapshot(original.Url, original.RetrievedAt.AddSeconds(1), fragments, original.Images);
-        var context = new QuizContext(QuizKind.QuickFacts, fragments, [], [new(1, "MultipleChoice", 1, null, null, 1)]);
+        var kind = mechanic == "TrueFalse" ? QuizKind.TrueOrFalse : QuizKind.QuickFacts;
+        var context = new QuizContext(kind, fragments, [], [new(1, mechanic, 1, null, kind == QuizKind.TrueOrFalse ? true : null, 1)]);
         var initial = QuestionPrompt.Build(topic.Title, "English", context, [], []);
         var response = await new StubGenerator().GenerateAsync(initial, default);
         var json = JsonNode.Parse(response.Content)!;
         json["questions"]![0]!["evidenceQuote"] = modelQuote;
+        json["questions"]![0]!["text"] = "The reference is clear.";
         var draft = new QuizDraft(context);
         List<AcceptedQuestion> accepted = [];
         draft.Accept(response with { Content = json.ToJsonString() }, source, accepted);
@@ -481,7 +525,7 @@ public sealed class ValidationTests
         var (topic, source) = StubGenerator.CreateTopic();
         var random = new Random(5);
         const string sharedText = "What does this image show?";
-        List<AcceptedQuestion> accepted = [new(QuizKind.QuickFacts, 1, Mechanic.MultipleChoice, sharedText, source.Fragments[0].Text)];
+        List<AcceptedQuestion> accepted = [new(QuizKind.QuickFacts, 1, Mechanic.MultipleChoice, sharedText)];
         foreach (var kind in new[] { QuizKind.PictureGuess, QuizKind.MixedChallenge })
         {
             var context = QuizContext.Create(source, kind, 8000, random);

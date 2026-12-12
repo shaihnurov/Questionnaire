@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppProviders } from '../../../app/AppProviders'
@@ -156,7 +156,7 @@ describe('Рейтинг тем', () => {
 })
 
 describe('Материалы темы', () => {
-  it('обновляет список викторин после завершения генерации', async () => {
+  it('обновляет ссылки после частичной записи и после Retry', async () => {
     const quizzes = [
       'QuickFacts',
       'TrueOrFalse',
@@ -170,7 +170,7 @@ describe('Материалы темы', () => {
       generationQueuedAt: '2026-12-12T10:00:00Z',
     }))
     const job: Job = {
-      id: 'job-completed',
+      id: 'job-generation',
       topicId: topic.id,
       state: 'Completed',
       stage: 'Saving',
@@ -178,13 +178,35 @@ describe('Материалы темы', () => {
       totalQuizzes: 5,
       error: null,
       quizzes: quizzes.map(({ id, kind }) => ({ id, kind })),
+      failedQuizzes: [],
+    }
+    const saved = quizzes.filter(({ kind }) => kind !== 'DeepDive')
+    const failed: Job = {
+      ...job,
+      state: 'Failed',
+      stage: 'Validating',
+      error: 'One or more quizzes did not pass validation.',
+      quizzes: saved.map(({ id, kind }) => ({ id, kind })),
+      failedQuizzes: [
+        {
+          kind: 'DeepDive',
+          reasons: [
+            { slot: 2, code: 'duplicate_text', message: 'Duplicate question.' },
+          ],
+        },
+      ],
     }
     const eligible = { ...details, isEligible: true, ineligibilityReason: null }
     vi.mocked(getTopic)
       .mockResolvedValueOnce({ ...eligible, quizzes: [] })
+      .mockResolvedValueOnce({
+        ...eligible,
+        latestGenerationJob: failed,
+        quizzes: saved,
+      })
       .mockResolvedValue({ ...eligible, latestGenerationJob: job, quizzes })
     vi.mocked(enqueue).mockResolvedValue(job.id)
-    vi.mocked(getJob).mockResolvedValue(job)
+    vi.mocked(getJob).mockResolvedValueOnce(failed).mockResolvedValue(job)
     renderRoute(topic.id)
 
     await screen.findByText('No quizzes for this topic yet.')
@@ -193,7 +215,19 @@ describe('Материалы темы', () => {
     expect(
       await screen.findByRole('link', { name: 'Mixed Challenge' }),
     ).toHaveAttribute('href', '/editor/quizzes/generated-4')
-    expect(getTopic).toHaveBeenCalledTimes(2)
+    expect(screen.getByText('Question 2. Duplicate question.')).toBeVisible()
+    expect(screen.queryByRole('link', { name: 'Deep Dive' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: /^Retry$/ }))
+    await waitFor(() =>
+      expect(vi.mocked(enqueue).mock.lastCall?.[0]).toEqual({
+        topicId: topic.id,
+        retryId: job.id,
+      }),
+    )
+    expect(
+      await screen.findByRole('link', { name: 'Deep Dive' }),
+    ).toHaveAttribute('href', '/editor/quizzes/generated-3')
+    expect(getTopic).toHaveBeenCalledTimes(3)
   })
 
   it('показывает загрузку и отсутствие материалов', async () => {

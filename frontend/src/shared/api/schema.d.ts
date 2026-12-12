@@ -806,6 +806,10 @@ export interface components {
             /** Format: int64 */
             views: number | string;
         };
+        FailedQuizDto: {
+            kind: string;
+            reasons: components["schemas"]["QuizFailureReason"][];
+        };
         GenerationJobDto: {
             /** Format: uuid */
             id: string;
@@ -819,6 +823,7 @@ export interface components {
             totalQuizzes: number | string;
             error: null | string;
             quizzes: components["schemas"]["QuizLinkDto"][];
+            failedQuizzes: components["schemas"]["FailedQuizDto"][];
         };
         GenerationStatusDto: {
             isConfigured: boolean;
@@ -846,6 +851,12 @@ export interface components {
             topic: components["schemas"]["QuizTopicDto"];
             sourceSnapshot: components["schemas"]["QuizSourceSnapshotDto"];
             questions: components["schemas"]["QuizQuestionDto"][];
+        };
+        QuizFailureReason: {
+            code: string;
+            message: string;
+            /** Format: int32 */
+            slot?: null | number | string;
         };
         QuizFragmentDto: {
             /** Format: uuid */

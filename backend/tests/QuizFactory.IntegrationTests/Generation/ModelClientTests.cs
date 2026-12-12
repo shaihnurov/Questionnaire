@@ -48,19 +48,23 @@ public sealed class ModelClientTests
     }
 
     /// <summary>
-    /// Передаёт температуру по умолчанию без явной настройки
+    /// Использует температуру по умолчанию и повышает её по раундам до установленного предела
     /// </summary>
-    [Fact]
-    public async Task SendsDefaultTemperature()
+    [Theory]
+    [InlineData(0, 0.7)]
+    [InlineData(1, 0.85)]
+    [InlineData(2, 1.0)]
+    [InlineData(3, 1.0)]
+    public async Task SchedulesRegenerationTemperature(int round, double expected)
     {
         using var client = new HttpClient(new Transport(async (request, token) =>
         {
             var body = await request.Content!.ReadFromJsonAsync<JsonElement>(token);
-            Assert.Equal(0.7, body.GetProperty("temperature").GetDouble());
+            Assert.Equal(expected, body.GetProperty("temperature").GetDouble(), 8);
             return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("""{"choices":[{"finish_reason":"stop","message":{"content":"{}"}}]}""") };
         }));
         var generator = new OpenAiCompatibleQuestionGenerator(client, new LlmOptions { BaseUrl = "https://example.test", Model = "sample" });
-        await generator.GenerateAsync(new QuestionRequest("system", "user", "{}"), default);
+        await generator.GenerateAsync(new QuestionRequest("system", "user", "{}", round), default);
     }
 
     /// <summary>

@@ -19,6 +19,16 @@ public interface IQuizRepository
     Task<IReadOnlyList<Quiz>> GetByTopicAsync(Guid topicId, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Читает сохранённые квизы задания вместе с вопросами
+    /// </summary>
+    Task<IReadOnlyList<Quiz>> GetByGenerationJobAsync(Guid jobId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Сохраняет квиз с вопросами в отдельной транзакции
+    /// </summary>
+    Task<bool> TrySaveGeneratedAsync(Quiz quiz, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Читает викторину для редактора с исходной ревизией статьи
     /// </summary>
     Task<QuizDetailsDto?> ReadEditorQuizAsync(Guid id, CancellationToken cancellationToken);

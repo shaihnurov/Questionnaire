@@ -50,5 +50,5 @@ internal static class DomainFixture
     /// <summary>
     /// Создаёт черновик заданного типа
     /// </summary>
-    public static Quiz CreateQuiz(SourceSnapshot source, QuizKind kind = QuizKind.QuickFacts) => new(source, kind, Pool(source, kind));
+    public static Quiz CreateQuiz(SourceSnapshot source, QuizKind kind = QuizKind.QuickFacts, Guid? jobId = null) => new(source, kind, Pool(source, kind), jobId);
 }

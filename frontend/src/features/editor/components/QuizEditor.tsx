@@ -7,7 +7,7 @@ import {
   type QuizVersion,
 } from '../api/quizzes'
 import { useQuizEditor } from '../hooks/useQuizEditor'
-import { quizKindTitle } from '../model/quizKind'
+import { quizKindTitle } from '../../../shared/quizKind'
 import { QuestionForm } from './QuestionForm'
 import { QuestionSource } from './QuestionSource'
 import { QuizStatusBadge } from './QuizStatusBadge'
