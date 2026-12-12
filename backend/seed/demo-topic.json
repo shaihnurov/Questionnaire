@@ -189,8 +189,8 @@
     {
       "id": "80091409-9f97-413c-af38-01c82892a09c",
       "kind": "QuickFacts",
-      "status": "Editing",
-      "version": 5,
+      "status": "ReadyForPublication",
+      "version": 6,
       "questions": [
         {
           "id": "72cd31aa-9d11-4388-af0c-8a6259998a57",
