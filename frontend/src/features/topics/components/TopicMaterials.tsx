@@ -1,7 +1,7 @@
 import { Button, Card, Chip, Link } from '@heroui/react'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link as RouterLink } from 'react-router'
-import type { TopicImage } from '../api/topics'
+import type { TopicImage, TopicDetails } from '../api/topics'
 import { useTopic } from '../hooks/useTopics'
 import { TopicsError, TopicsLoading } from './TopicsFeedback'
 
@@ -51,7 +51,13 @@ function MaterialImage({ image }: { image: TopicImage }) {
   )
 }
 
-export function TopicMaterials({ id }: { id: string }) {
+export function TopicMaterials({
+  id,
+  generation,
+}: {
+  id: string
+  generation: (details: TopicDetails) => ReactNode
+}) {
   const query = useTopic(id)
   const details = query.data
   const snapshot = details?.snapshot
@@ -85,6 +91,7 @@ export function TopicMaterials({ id }: { id: string }) {
               </Chip>
             )}
           </div>
+          {generation(details)}
           {snapshot ? (
             <>
               <Card className="min-w-0">
@@ -125,7 +132,7 @@ export function TopicMaterials({ id }: { id: string }) {
                     </div>
                   ) : (
                     <p className="text-muted">
-                      В снимке no images со свободной лицензией.
+                      No freely licensed images in this snapshot.
                     </p>
                   )}
                 </Card.Content>
@@ -136,15 +143,6 @@ export function TopicMaterials({ id }: { id: string }) {
               No materials available for this topic yet.
             </p>
           )}
-          <div className="flex flex-wrap items-center gap-3">
-            <Button isDisabled aria-describedby="generation-status">
-              Generate 5 quizzes
-            </Button>
-            <p id="generation-status" className="text-sm text-muted">
-              {details.ineligibilityReason ??
-                'Generation is not available yet.'}
-            </p>
-          </div>
         </>
       )}
     </section>

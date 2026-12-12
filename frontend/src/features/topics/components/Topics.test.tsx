@@ -11,6 +11,12 @@ import {
   type TopicSummary,
 } from '../api/topics'
 
+vi.mock('../../generation/api/generation', () => ({
+  getGenerationStatus: async () => ({ isConfigured: true, reason: null }),
+  enqueue: vi.fn(),
+  getJob: vi.fn(),
+}))
+
 vi.mock('../api/topics', () => ({
   getTopic: vi.fn(),
   listTopics: vi.fn(),
