@@ -1,3 +1,5 @@
+using QuizFactory.Application.Features.Generation;
+using Npgsql;
 using Microsoft.EntityFrameworkCore;
 using QuizFactory.Application.Common.Interfaces.Repositories;
 using QuizFactory.Domain.Entities;
@@ -27,7 +29,7 @@ internal sealed class GenerationJobRepository(QuizFactoryDbContext db) : IGenera
     /// Загружает все активные задания
     /// </summary>
     public async Task<IReadOnlyList<GenerationJob>> ListActiveAsync(CancellationToken cancellationToken) =>
-        await ActiveJobs().OrderBy(job => job.Id).ToListAsync(cancellationToken);
+        await ActiveJobs().OrderBy(job => job.QueuedAt).ThenBy(job => job.Id).ToListAsync(cancellationToken);
 
     /// <summary>
     /// Выбирает ожидающие и выполняемые задания
@@ -39,4 +41,37 @@ internal sealed class GenerationJobRepository(QuizFactoryDbContext db) : IGenera
     /// Добавляет задание в контекст
     /// </summary>
     public void Add(GenerationJob job) => db.Add(job);
+
+    /// <inheritdoc/>
+    public async Task<GenerationJobDto?> ReadAsync(Guid? jobId, Guid? topicId, CancellationToken token)
+    {
+        var query = db.Set<GenerationJob>().AsNoTracking();
+        query = jobId.HasValue ? query.Where(job => job.Id == jobId) : query.Where(job => job.TopicId == topicId);
+        var item = await query.OrderByDescending(job => job.State == GenerationState.Pending || job.State == GenerationState.Running)
+            .ThenByDescending(job => job.QueuedAt).ThenBy(job => job.Id)
+            .Select(job => new
+            {
+                job.Id, job.TopicId, job.State, job.Stage, job.CompletedQuizzes, job.Error,
+                Links = db.Set<Quiz>().Where(quiz => quiz.GenerationJobId == job.Id).OrderBy(quiz => quiz.Kind).Select(quiz => new { quiz.Id, quiz.Kind }).ToArray()
+            }).FirstOrDefaultAsync(token);
+        if (item is null)
+            return null;
+        return new GenerationJobDto(item.Id, item.TopicId, item.State.ToString(), item.Stage.ToString(), item.CompletedQuizzes, Enum.GetValues<QuizKind>().Length,
+            item.Error, item.Links.Select(link => new QuizLinkDto(link.Id, link.Kind.ToString())).ToArray());
+    }
+
+    /// <inheritdoc/>
+    public async Task<bool> TryEnqueueAsync(CancellationToken token)
+    {
+        try
+        {
+            await db.SaveChangesAsync(token);
+            return true;
+        }
+        catch (DbUpdateException error) when (error is DbUpdateConcurrencyException || error.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+        {
+            db.ChangeTracker.Clear();
+            return false;
+        }
+    }
 }

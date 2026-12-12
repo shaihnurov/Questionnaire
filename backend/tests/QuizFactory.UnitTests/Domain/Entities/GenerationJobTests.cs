@@ -22,6 +22,11 @@ public sealed class GenerationJobTests
         job.Start();
         job.SourcesFetched(source);
         Assert.Equal(GenerationStage.Generating, job.Stage);
+        for (var index = 0; index < 5; index++)
+        {
+            Assert.Equal(index, job.CompletedQuizzes);
+            job.RecordQuiz();
+        }
         job.Generated();
         job.Fail("Ошибка проверки");
         Assert.Equal(GenerationStage.Validating, job.Stage);
@@ -29,12 +34,16 @@ public sealed class GenerationJobTests
         Assert.Equal("Ошибка проверки", job.Error);
         Assert.Throws<InvalidOperationException>(job.Validated);
 
+        Assert.Equal(5, job.CompletedQuizzes);
         job.Retry();
+        Assert.Equal(0, job.CompletedQuizzes);
         Assert.Null(job.Error);
         Assert.Equal(GenerationStage.FetchingSources, job.Stage);
         Assert.Equal(GenerationState.Pending, job.State);
         job.Start();
         job.SourcesFetched(source);
+        foreach (var _ in Enum.GetValues<QuizKind>())
+            job.RecordQuiz();
         job.Generated();
         job.Validated();
         var quizzes = Enum.GetValues<QuizKind>().Select(kind => DomainFixture.CreateQuiz(source, kind)).ToArray();

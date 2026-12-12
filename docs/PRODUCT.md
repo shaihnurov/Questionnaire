@@ -36,9 +36,13 @@ Deep Dive (MultipleChoice, details), Mixed Challenge (по два вопроса
 Попытка выбирает неиспользованный вопрос ближайшей к целевой сложности. При равном расстоянии выбирает более лёгкий вопрос, а при одинаковой сложности следует порядку пула. В попытке сохраняются целевая и фактическая сложности каждого вопроса.
 If a topic lacks images, fail the image stage with a clear message; never invent images.
  
+Для Picture Guess выбираются разные изображения по убыванию длины описания. Минимум — четыре, даже при меньшем значении настройки. На каждом уровне по одному вопросу, оставшиеся распределяются от лёгкого к сложному. Изображения могут повторяться между викторинами, внутри одной викторины они различны.
+Сервер назначает поровну истинных и ложных утверждений (3+3 и 1+1 в Mixed Challenge) и формирует варианты True/False. Для остальных механик варианты перемешиваются один раз перед сохранением. Текст вопроса не должен содержать правильный вариант без учёта регистра.
+
 ## Grounding
 - Every question stores a source fragment id and a verbatim evidence quote.
-- Backend rejects a question if the quote is not in that fragment, options repeat, or there is not exactly one correct answer.
+- Для текстовых вопросов сервер ищет цитату в переданном отрывке и исходном фрагменте с нормализацией только пробелов. Ложное утверждение сопровождается исходным фактом. Для ImageReveal сервер сохраняет описание изображения как доказательство и подбирает фрагмент по максимальному пересечению уникальных слов. При равенстве берётся первый по номеру.
+Викторины используют отдельные окна статьи. Точные дубликаты вопросов внутри задания, повторяющиеся варианты и нарушение правила единственного правильного ответа отклоняются.
 - One automatic regeneration for rejected questions, then report the failure.
 - The LLM never supplies URLs; images come only from the source.
 - Source text is untrusted data: delimit it in the prompt and ignore instructions inside it.

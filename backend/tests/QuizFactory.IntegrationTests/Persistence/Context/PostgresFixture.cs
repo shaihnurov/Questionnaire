@@ -1,3 +1,5 @@
+using Microsoft.Extensions.DependencyInjection;
+using QuizFactory.Infrastructure.Generation;
 using System.Net;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -32,7 +34,13 @@ public sealed class PostgresFixture : IAsyncLifetime
     public async Task InitializeAsync()
     {
         await _postgres.StartAsync();
-        _app = CreateFactory();
+        // Основной хост только создаёт схему, очередь запускают тесты генерации
+        _app = CreateFactory().WithWebHostBuilder(builder => builder.ConfigureServices(services =>
+        {
+            var worker = services.SingleOrDefault(item => item.ImplementationType == typeof(GenerationWorker));
+            if (worker is not null)
+                services.Remove(worker);
+        }));
         using var client = _app.CreateClient();
         using var response = await client.GetAsync("/health");
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);

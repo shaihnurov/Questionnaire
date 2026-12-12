@@ -8,7 +8,7 @@ namespace QuizFactory.Application.Features.Topics.Queries.GetTopic;
 /// <summary>
 /// Открывает снимок темы и при необходимости загружает материалы
 /// </summary>
-public sealed class GetTopicHandler(ITopicRepository topics, ITopicSource source, GenerationRequirements requirements) : IRequestHandler<GetTopicQuery, TopicDetailsDto?>
+public sealed class GetTopicHandler(ITopicRepository topics, ITopicSource source, GenerationRequirements requirements, IGenerationJobRepository jobs) : IRequestHandler<GetTopicQuery, TopicDetailsDto?>
 {
     /// <inheritdoc/>
     public async Task<TopicDetailsDto?> Handle(GetTopicQuery request, CancellationToken cancellationToken)
@@ -22,6 +22,7 @@ public sealed class GetTopicHandler(ITopicRepository topics, ITopicSource source
             snapshot = await topics.SaveFirstSnapshotAsync(topic, await source.GetMaterialsAsync(pageId, cancellationToken), cancellationToken);
 
         var reason = requirements.GetIneligibilityReason(snapshot);
-        return new TopicDetailsDto(TopicSummaryDto.From(topic), snapshot is null ? null : TopicSnapshotDto.From(snapshot), reason is null, reason);
+        return new TopicDetailsDto(TopicSummaryDto.From(topic), snapshot is null ? null : TopicSnapshotDto.From(snapshot), reason is null, reason,
+            await jobs.ReadAsync(null, topic.Id, cancellationToken));
     }
 }

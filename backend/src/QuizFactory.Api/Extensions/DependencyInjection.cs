@@ -28,6 +28,7 @@ internal static class DependencyInjection
         });
         services.AddControllers();
         services.AddOpenApi();
+        services.AddExceptionHandler<QueueExceptionHandler>();
         services.AddExceptionHandler<ValidationExceptionHandler>();
         services.AddExceptionHandler<TopicSourceExceptionHandler>();
         services.AddProblemDetails(options =>

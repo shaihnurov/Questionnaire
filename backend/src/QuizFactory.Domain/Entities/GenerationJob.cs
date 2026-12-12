@@ -28,7 +28,17 @@ public sealed class GenerationJob : AggregateRoot
     public GenerationState State { get; private set; }
 
     /// <summary>
-    /// Восстанавливает задание из базы
+    /// Количество полученных основных ответов модели
+    /// </summary>
+    public int CompletedQuizzes { get; private set; }
+
+    /// <summary>
+    /// Момент постановки в очередь
+    /// </summary>
+    public DateTimeOffset QueuedAt { get; private set; } = DateTimeOffset.UtcNow;
+
+    /// <summary>
+    /// Создаёт объект для EF
     /// </summary>
     private GenerationJob() { }
 
@@ -74,9 +84,26 @@ public sealed class GenerationJob : AggregateRoot
     }
 
     /// <summary>
-    /// Переводит задание на проверку
+    /// Учитывает очередной полученный ответ
     /// </summary>
-    public void Generated() => Advance(GenerationStage.Generating, GenerationStage.Validating);
+    public void RecordQuiz()
+    {
+        RequireStage(GenerationStage.Generating);
+        if (CompletedQuizzes >= Enum.GetValues<QuizKind>().Length)
+            throw new InvalidOperationException("All quizzes have already been generated.");
+        CompletedQuizzes++;
+        Touch();
+    }
+
+    /// <summary>
+    /// Переходит к проверке после получения всех ответов
+    /// </summary>
+    public void Generated()
+    {
+        if (CompletedQuizzes != Enum.GetValues<QuizKind>().Length)
+            throw new InvalidOperationException("Missing quiz responses.");
+        Advance(GenerationStage.Generating, GenerationStage.Validating);
+    }
 
     /// <summary>
     /// Переводит задание на запись викторин
@@ -121,6 +148,25 @@ public sealed class GenerationJob : AggregateRoot
         if (State != GenerationState.Failed)
             throw new InvalidOperationException("Only failed jobs can be retried.");
 
+        QueuedAt = DateTimeOffset.UtcNow;
+        Requeue();
+    }
+
+    /// <summary>
+    /// Восстанавливает прерванное задание при старте
+    /// </summary>
+    public void Recover()
+    {
+        RequireStage(Stage);
+        Requeue();
+    }
+
+    /// <summary>
+    /// Сбрасывает состояние выполнения
+    /// </summary>
+    private void Requeue()
+    {
+        CompletedQuizzes = 0;
         Error = null;
         Stage = GenerationStage.FetchingSources;
         State = GenerationState.Pending;

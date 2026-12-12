@@ -1,0 +1,146 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.EntityFrameworkCore;
+using QuizFactory.Application.Common.Interfaces;
+using QuizFactory.Application.Features.Generation;
+using QuizFactory.Domain.Entities;
+using QuizFactory.Domain.Enums;
+using QuizFactory.Domain.ValueObjects;
+using QuizFactory.IntegrationTests.Persistence.Context;
+using QuizFactory.Persistence.Context;
+using QuizFactory.Tests.Domain;
+
+namespace QuizFactory.IntegrationTests.Generation;
+
+/// <summary>
+/// Проверка очереди, источников, повторов и публикации полного набора
+/// </summary>
+public sealed class GenerationTests(PostgresFixture fixture) : IClassFixture<PostgresFixture>
+{
+    /// <summary>
+    /// Проверяет восстановление, ошибку, повтор и сохранение порядка вариантов
+    /// </summary>
+    [Fact]
+    public async Task RecoversAndRetriesWithProgress()
+    {
+        var (topic, source) = DomainFixture.CreateTopic();
+        var stale = new GenerationJob(topic.Id);
+        stale.Start();
+        stale.SourcesFetched(source);
+        stale.RecordQuiz();
+        await using (var scope = fixture.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<QuizFactoryDbContext>();
+            db.AddRange(topic, stale);
+            await db.SaveChangesAsync();
+        }
+        var model = new StubGenerator { Defect = "quote" };
+        await using var app = fixture.CreateFactory().WithWebHostBuilder(builder => builder.UseSetting("Generation:MinTextLength", "1")
+            .UseSetting("Llm:BaseUrl", "http://localhost/v1").UseSetting("Llm:Model", "test")
+            .ConfigureServices(services => services.AddSingleton<IQuestionGenerator>(model).AddSingleton(new Random(17))));
+        using var client = app.CreateClient();
+        var path = $"/jobs/{stale.Id}";
+        var failed = await WaitAsync(client, path);
+        Assert.Equal("Failed", failed.State);
+        Assert.True(failed.Stage == "Validating", failed.Error);
+        Assert.Equal(5, failed.CompletedQuizzes);
+        Assert.Contains("quote", failed.Error);
+        Assert.Empty(failed.Quizzes);
+        Assert.Equal(6, model.Requests.Count);
+        Assert.DoesNotContain("\"slot\":2", model.Requests.Last().UserPrompt);
+        model.Defect = null;
+        var retry = await client.PostAsync(path + "/retry", null);
+        Assert.Equal(HttpStatusCode.Accepted, retry.StatusCode);
+        Assert.Equal(stale.Id, (await retry.Content.ReadFromJsonAsync<QueuedJobDto>())!.JobId);
+        var completed = await WaitAsync(client, path);
+        Assert.Equal("Completed", completed.State);
+        Assert.Equal(5, completed.Quizzes.Length);
+        Assert.Equal(11, model.Requests.Count);
+        Assert.Equal(HttpStatusCode.Conflict, (await client.PostAsync(path + "/retry", null)).StatusCode);
+
+        await using var read = app.Services.CreateAsyncScope();
+        var context = read.ServiceProvider.GetRequiredService<QuizFactoryDbContext>();
+        var quizzes = await context.Set<Quiz>().AsNoTracking().Where(q => q.GenerationJobId == stale.Id).ToArrayAsync();
+        Assert.Equal(5, quizzes.Length);
+        var questions = quizzes.SelectMany(q => q.Questions).Select(q => q.Content).ToArray();
+        var indices = questions.Where(q => q.Mechanic != Mechanic.TrueFalse).Select(q =>
+        {
+            Assert.Equal("Alpha", Assert.Single(q.Options, option => option.IsCorrect).Text);
+            return Array.FindIndex(q.Options.ToArray(), option => option.IsCorrect);
+        }).Distinct().ToArray();
+        Assert.True(indices.Length > 1);
+        Assert.All(questions.Where(q => q.Mechanic == Mechanic.TrueFalse), q => Assert.Equal(["True", "False"], q.Options.Select(o => o.Text)));
+        Assert.All(questions.Where(q => q.Mechanic == Mechanic.ImageReveal), q => Assert.Equal(source.Images.Single(i => i.Id == q.ImageId).Description, q.EvidenceQuote));
+
+        model.Defect = "length";
+        var results = await Task.WhenAll(Enumerable.Range(0, 2).Select(_ => client.PostAsync($"/topics/{topic.Id}/generate", null)));
+        var queued = Assert.Single(results, item => item.StatusCode == HttpStatusCode.Accepted);
+        Assert.Single(results, item => item.StatusCode == HttpStatusCode.Conflict);
+        var truncated = await WaitAsync(client, queued.Headers.Location!.ToString());
+        Assert.Equal("Generating", truncated.Stage);
+        Assert.Equal(0, truncated.CompletedQuizzes);
+        Assert.Contains("Llm__MaxTokens", truncated.Error);
+        Assert.Equal(12, model.Requests.Count);
+    }
+
+    /// <summary>
+    /// Ошибка записи последнего типа откатывает все пять викторин
+    /// </summary>
+    [Fact]
+    public async Task RollsBackEntireBatch()
+    {
+        var (topic, _) = DomainFixture.CreateTopic();
+        await using var scope = fixture.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<QuizFactoryDbContext>();
+        db.Add(topic);
+        await db.SaveChangesAsync();
+        var kind = (int)QuizKind.MixedChallenge;
+        var check = FormattableString.Invariant($"""ALTER TABLE "Quizzes" ADD CONSTRAINT fail_test_batch CHECK ("TopicId" <> '{topic.Id}' OR "Kind" <> {kind})""");
+        await db.Database.ExecuteSqlRawAsync(check);
+        await using var app = fixture.CreateFactory().WithWebHostBuilder(builder => builder.UseSetting("Generation:MinTextLength", "1")
+            .UseSetting("Llm:BaseUrl", "http://localhost/v1").UseSetting("Llm:Model", "test")
+            .ConfigureServices(services => services.AddSingleton<IQuestionGenerator>(new StubGenerator())));
+        using var client = app.CreateClient();
+        var response = await client.PostAsync($"/topics/{topic.Id}/generate", null);
+        var failed = await WaitAsync(client, response.Headers.Location!.ToString());
+        Assert.Equal("Saving", failed.Stage);
+        Assert.Equal("Failed", failed.State);
+        Assert.Empty(failed.Quizzes);
+        Assert.False(await db.Set<Quiz>().AnyAsync(quiz => quiz.TopicId == topic.Id));
+    }
+
+    /// <summary>
+    /// Ожидает конечного состояния с ограниченным временем
+    /// </summary>
+    private static async Task<GenerationJobDto> WaitAsync(HttpClient client, string path)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+        while (true)
+        {
+            var state = await client.GetFromJsonAsync<GenerationJobDto>(path, timeout.Token);
+            if (state!.State is "Failed" or "Completed")
+                return state;
+            await Task.Delay(50, timeout.Token);
+        }
+    }
+
+    /// <summary>
+    /// Проверяет отсутствие внешних запросов без модели
+    /// </summary>
+    [Fact]
+    public async Task StartsWithoutModel()
+    {
+        await using var app = fixture.CreateFactory();
+        using var client = app.CreateClient();
+        Assert.False((await client.GetFromJsonAsync<GenerationStatusDto>("/generation/status"))!.IsConfigured);
+        var (topic, _) = DomainFixture.CreateTopic();
+        await using var scope = app.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<QuizFactoryDbContext>();
+        db.Add(topic);
+        await db.SaveChangesAsync();
+        Assert.Equal(HttpStatusCode.ServiceUnavailable, (await client.PostAsync($"/topics/{topic.Id}/generate", null)).StatusCode);
+    }
+}

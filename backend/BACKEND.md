@@ -1,7 +1,7 @@
 # Backend
 
 ## Stack
-.NET 10, ASP.NET Core Web API (controllers), EF Core + Npgsql, MediatR **12.x**, FluentValidation, Mapster, Microsoft.Extensions.AI, Serilog, OpenAPI, xUnit, NSubstitute, Testcontainers.
+.NET 10, ASP.NET Core Web API (controllers), EF Core + Npgsql, MediatR **12.x**, FluentValidation, Mapster, typed HttpClient + System.Text.Json, Serilog, OpenAPI, xUnit, Testcontainers.
 Do not use FluentAssertions 8+.
 
 ## Projects (`backend/src`, names `QuizFactory.*`)
@@ -59,7 +59,7 @@ Tests: `backend/tests/QuizFactory.UnitTests`, `QuizFactory.IntegrationTests`.
 
 ## Infrastructure decisions
 - Generation runs in a `BackgroundService`; the job and its stage are stored in PostgreSQL, so retry works
-  and unfinished jobs are recovered on restart. The client polls job status.
+  and unfinished jobs are recovered on restart. Only one worker instance is supported. The client polls job status.
 - No Redis, RabbitMQ or SignalR unless a task asks for them.
 - LLM: one OpenAI-compatible client behind an Application interface. LM Studio and cloud providers differ
   only by config: `Llm__BaseUrl`, `Llm__Model`, `Llm__ApiKey` (key optional for LM Studio).
@@ -84,3 +84,11 @@ From the `backend/` directory, run `dotnet run --project src/QuizFactory.Api`. T
 - `appsettings.example.json` shows the configuration structure. The logging level can be set using the `Serilog__MinimumLevel__Default` variable.
 - Для загрузки тем из Wikipedia задайте `Wikipedia__UserAgent` в окружении API или в `.env` для Compose.
   Укажите название приложения, версию и актуальный контакт проекта. Список и существующие снимки доступны без этой настройки.
+
+## API генерации
+
+- `GET /generation/status` возвращает `isConfigured` и причину недоступности.
+- `POST /topics/{id}/generate` и `POST /jobs/{id}/retry` возвращают 202, `jobId` и Location. Повтор сохраняет идентификатор.
+- `GET /jobs/{id}` возвращает состояние, этап, ошибку, `completedQuizzes`, `totalQuizzes` и ссылки на результат. В деталях темы доступно `latestGenerationJob`.
+- Ошибки постановки в очередь возвращаются как ProblemDetails. При конфликте активного задания ответ содержит его `jobId`. Нет модели — 503, недостаточно материалов — 422, конфликт состояния — 409, неизвестная тема или задание — 404.
+- Клиент использует Chat Completions и строгую JSON Schema. Только при явном отказе в поддержке схемы клиент повторяет запрос со схемой в инструкции. В этом режиме разрешены внешний блок Markdown и ведущий блок рассуждений. Проверка полей одинакова в обоих режимах.

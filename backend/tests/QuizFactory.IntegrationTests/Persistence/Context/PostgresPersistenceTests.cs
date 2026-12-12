@@ -141,6 +141,8 @@ public sealed class PostgresPersistenceTests(PostgresFixture fixture) : IClassFi
             if (!isRunning)
                 stored.Start();
             stored.SourcesFetched(source);
+            foreach (var _ in Enum.GetValues<QuizKind>())
+                stored.RecordQuiz();
             stored.Generated();
             stored.Validated();
             var quizzes = Enum.GetValues<QuizKind>().Select(kind => DomainFixture.CreateQuiz(source, kind)).ToArray();

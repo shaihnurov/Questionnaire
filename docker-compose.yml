@@ -20,6 +20,14 @@ services:
       ConnectionStrings__Postgres: Host=postgres;Database=questionnaire;Username=questionnaire
       Generation__MinImages: ${Generation__MinImages:-4}
       Generation__MinTextLength: ${Generation__MinTextLength:-8000}
+      Generation__Language: "${Generation__Language:-English}"
+      Generation__MaxSourceChars: "${Generation__MaxSourceChars:-8000}"
+      Llm__BaseUrl: "${Llm__BaseUrl:-}"
+      Llm__Model: "${Llm__Model:-}"
+      Llm__ApiKey: "${Llm__ApiKey:-}"
+      Llm__ConnectTimeoutSeconds: "${Llm__ConnectTimeoutSeconds:-10}"
+      Llm__TimeoutSeconds: "${Llm__TimeoutSeconds:-180}"
+      Llm__MaxTokens: "${Llm__MaxTokens:-4096}"
       Wikipedia__UserAgent: ${Wikipedia__UserAgent:-}
       PGPASSWORD: ${POSTGRES_PASSWORD:?Задайте POSTGRES_PASSWORD в .env или окружении}
     depends_on:

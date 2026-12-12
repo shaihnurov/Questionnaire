@@ -1,3 +1,4 @@
+using QuizFactory.Application.Features.Generation;
 using QuizFactory.Domain.Entities;
 
 namespace QuizFactory.Application.Common.Interfaces.Repositories;
@@ -26,4 +27,14 @@ public interface IGenerationJobRepository
     /// Добавляет задание в текущую единицу работы
     /// </summary>
     void Add(GenerationJob job);
+
+    /// <summary>
+    /// Загружает состояние конкретного задания или последнее задание темы
+    /// </summary>
+    Task<GenerationJobDto?> ReadAsync(Guid? jobId, Guid? topicId, CancellationToken token);
+
+    /// <summary>
+    /// Фиксирует постановку и сообщает о конфликте параллельных запросов
+    /// </summary>
+    Task<bool> TryEnqueueAsync(CancellationToken token);
 }

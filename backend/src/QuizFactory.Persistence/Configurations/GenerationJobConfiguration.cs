@@ -16,6 +16,8 @@ internal sealed class GenerationJobConfiguration : IEntityTypeConfiguration<Gene
     public void Configure(EntityTypeBuilder<GenerationJob> entity)
     {
         Mapping.Aggregate(entity, "GenerationJobs");
+        entity.Property(item => item.CompletedQuizzes).HasDefaultValue(0);
+        entity.Property(item => item.QueuedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
         entity.HasOne<Topic>().WithMany().HasForeignKey(item => item.TopicId).OnDelete(DeleteBehavior.Restrict);
         entity.HasIndex(item => item.TopicId).IsUnique().HasFilter($"\"State\" IN ({(int)GenerationState.Pending}, {(int)GenerationState.Running})");
     }

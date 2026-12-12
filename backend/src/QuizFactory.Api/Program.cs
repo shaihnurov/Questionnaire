@@ -9,7 +9,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddSerilog((services, logger) => logger.ReadFrom.Configuration(builder.Configuration).ReadFrom.Services(services).Enrich.FromLogContext().WriteTo.Console());
 
-builder.Services.AddDomain().AddApplication().AddPersistence(builder.Configuration).AddInfrastructure().AddApi();
+builder.Services.AddDomain().AddApplication().AddPersistence(builder.Configuration).AddInfrastructure(builder.Configuration).AddApi();
 
 var app = builder.Build();
 

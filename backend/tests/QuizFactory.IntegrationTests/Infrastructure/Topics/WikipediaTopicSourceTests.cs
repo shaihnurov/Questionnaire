@@ -30,6 +30,7 @@ public sealed class WikipediaTopicSourceTests
     [InlineData("title", "File:Ambox warning.png", false)]
     [InlineData("title", "File:Maintenance.png", false)]
     [InlineData("title", "File:Maple tree.jpg", true)]
+    [InlineData("ImageDescription", "<b>Earth <i>&amp; Moon</i></b>", true)]
     [InlineData("ImageDescription", null, false)]
     [InlineData("ImageDescription", "<i> </i>", false)]
     [InlineData("Artist", null, false)]
@@ -65,6 +66,8 @@ public sealed class WikipediaTopicSourceTests
         using var client = Client(transport);
         var materials = await new WikipediaTopicSource(client, new FixedClock()).GetMaterialsAsync(84163385, CancellationToken.None);
         Assert.Equal(expected, materials.Images.Any());
+        if (field == "ImageDescription" && expected)
+            Assert.Equal("Earth & Moon", Assert.Single(materials.Images).Description);
     }
 
     /// <summary>

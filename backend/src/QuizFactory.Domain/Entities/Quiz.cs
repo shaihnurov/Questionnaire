@@ -14,7 +14,12 @@ public sealed class Quiz : AggregateRoot
     private readonly List<Question> _questions = [];
 
     /// <summary>
-    /// Идентификатор темы
+    /// Идентификатор задания генерации
+    /// </summary>
+    public Guid? GenerationJobId { get; private set; }
+
+    /// <summary>
+    /// Тема викторины
     /// </summary>
     public Guid TopicId { get; private set; }
 
@@ -46,7 +51,7 @@ public sealed class Quiz : AggregateRoot
     /// <summary>
     /// Создаёт черновик с проверенным пулом
     /// </summary>
-    public Quiz(SourceSnapshot source, QuizKind kind, IEnumerable<QuestionContent> questions)
+    public Quiz(SourceSnapshot source, QuizKind kind, IEnumerable<QuestionContent> questions, Guid? generationJobId = null)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentNullException.ThrowIfNull(questions);
@@ -56,6 +61,7 @@ public sealed class Quiz : AggregateRoot
         TopicId = source.TopicId;
         SourceSnapshotId = source.Id;
         Kind = kind;
+        GenerationJobId = generationJobId;
         _questions.AddRange(pool.Select((content, position) => new Question(position, content)));
     }
 

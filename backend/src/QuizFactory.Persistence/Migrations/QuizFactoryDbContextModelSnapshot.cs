@@ -61,8 +61,18 @@ namespace QuizFactory.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
+                    b.Property<int>("CompletedQuizzes")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasDefaultValue(0);
+
                     b.Property<string>("Error")
                         .HasColumnType("text");
+
+                    b.Property<DateTimeOffset>("QueuedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("timestamp with time zone")
+                        .HasDefaultValueSql("CURRENT_TIMESTAMP");
 
                     b.Property<int>("Stage")
                         .HasColumnType("integer");
@@ -108,6 +118,9 @@ namespace QuizFactory.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
+                    b.Property<Guid?>("GenerationJobId")
+                        .HasColumnType("uuid");
+
                     b.Property<int>("Kind")
                         .HasColumnType("integer");
 
@@ -125,6 +138,9 @@ namespace QuizFactory.Persistence.Migrations
                         .HasColumnType("bigint");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("GenerationJobId", "Kind")
+                        .IsUnique();
 
                     b.HasIndex("TopicId", "SourceSnapshotId");
 
@@ -316,6 +332,11 @@ namespace QuizFactory.Persistence.Migrations
 
             modelBuilder.Entity("QuizFactory.Domain.Entities.Quiz", b =>
                 {
+                    b.HasOne("QuizFactory.Domain.Entities.GenerationJob", null)
+                        .WithMany()
+                        .HasForeignKey("GenerationJobId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("QuizFactory.Domain.Entities.SourceSnapshot", null)
                         .WithMany()
                         .HasForeignKey("TopicId", "SourceSnapshotId")

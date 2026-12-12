@@ -1,0 +1,84 @@
+using QuizFactory.Application.Common.Interfaces;
+using QuizFactory.Application.Common.Interfaces.Repositories;
+using QuizFactory.Domain.Entities;
+using QuizFactory.Domain.Enums;
+using QuizFactory.Domain.ValueObjects;
+
+namespace QuizFactory.Application.Features.Generation;
+
+/// <summary>
+/// Последовательное выполнение одного задания
+/// </summary>
+public sealed class GenerationPipeline(ITopicRepository topics, IQuizRepository quizzes, IUnitOfWork unit, IQuestionGenerator generator,
+    GenerationRequirements requirements, GenerationOptions options, GenerationStatusDto status, Random random)
+{
+    /// <summary>
+    /// Сохраняет переходы этапов и атомарно фиксирует результат
+    /// </summary>
+    public async Task RunAsync(GenerationJob job, CancellationToken token)
+    {
+        job.Start();
+        await unit.SaveChangesAsync(token);
+        if (!status.IsConfigured)
+            throw new GenerationException(status.Reason!);
+        var topic = await topics.GetAsync(job.TopicId, token) ?? throw new GenerationException("Topic not found.");
+        var source = topic.Snapshots.OrderByDescending(item => item.RetrievedAt).ThenBy(item => item.Id).FirstOrDefault()
+            ?? throw new GenerationException("No topic snapshot available.");
+        if (requirements.GetIneligibilityReason(source) is string reason)
+            throw new GenerationException(reason);
+        var contexts = Enum.GetValues<QuizKind>().Select(kind => QuizContext.Create(source, kind, options.MaxSourceChars, random)).ToArray();
+        job.SourcesFetched(source);
+        await unit.SaveChangesAsync(token);
+
+        var responses = new Dictionary<QuizKind, ModelResponse>();
+        var accepted = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var context in contexts)
+        {
+            responses[context.Kind] = await RequestAsync(topic.Title, context, [], accepted, token);
+            job.RecordQuiz();
+            await unit.SaveChangesAsync(token);
+        }
+        job.Generated();
+        await unit.SaveChangesAsync(token);
+
+        var drafts = contexts.ToDictionary(context => context.Kind, context => new QuizDraft(context));
+        foreach (var context in contexts)
+            drafts[context.Kind].Accept(responses[context.Kind], source, accepted);
+        foreach (var context in contexts)
+        {
+            var draft = drafts[context.Kind];
+            if (draft.Errors.Count == 0)
+                continue;
+            var correction = await RequestAsync(topic.Title, context, draft.Errors, accepted, token);
+            draft.Accept(correction, source, accepted);
+            if (draft.Errors.Count > 0)
+            {
+                var error = draft.Errors.First();
+                var name = System.Text.RegularExpressions.Regex.Replace(context.Kind.ToString(), "(?<!^)[A-Z]", " $0");
+                throw new GenerationException($"{name}, question {error.Key} after regeneration: {error.Value}");
+            }
+        }
+        var batch = drafts.Values.Select(draft => draft.CreateQuiz(source, job.Id, random)).ToArray();
+        job.Validated();
+        await unit.SaveChangesAsync(token);
+
+        foreach (var quiz in batch)
+            quizzes.Add(quiz);
+        job.Complete(source, batch);
+        await unit.SaveChangesAsync(token);
+    }
+
+    /// <summary>
+    /// Проверяет завершение до разбора и до увеличения прогресса
+    /// </summary>
+    private async Task<ModelResponse> RequestAsync(string title, QuizContext context, Dictionary<int, string> errors, HashSet<string> accepted, CancellationToken token)
+    {
+        var request = QuestionPrompt.Build(title, options.Language, context, errors, accepted);
+        var response = await generator.GenerateAsync(request, token);
+        if (response.FinishReason == "length")
+            throw new GenerationException("The model reached the output token limit. Increase Llm__MaxTokens or use a non-reasoning model.");
+        if (response.FinishReason != "stop" || string.IsNullOrWhiteSpace(response.Content))
+            throw new GenerationException("The model did not return a complete response.");
+        return response;
+    }
+}
