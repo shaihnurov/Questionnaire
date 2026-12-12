@@ -19,7 +19,7 @@ public sealed class GenerationRequirementsTests
         var requirements = new GenerationRequirements(1, length);
         Assert.Null(requirements.GetIneligibilityReason(snapshot));
         Assert.Equal("No topic snapshot available.", requirements.GetIneligibilityReason(null));
-        Assert.Equal("Not enough freely licensed images: 1 of 4.", new GenerationRequirements(4, length).GetIneligibilityReason(snapshot));
+        Assert.Equal("Not enough freely licensed images: 6 of 7.", new GenerationRequirements(7, length).GetIneligibilityReason(snapshot));
         Assert.Equal($"Not enough text: {length} of 8000 characters.", new GenerationRequirements(1).GetIneligibilityReason(snapshot));
     }
 }

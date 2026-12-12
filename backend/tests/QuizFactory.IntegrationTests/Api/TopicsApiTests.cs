@@ -74,8 +74,8 @@ public sealed class TopicsApiTests(PostgresFixture postgres) : IClassFixture<Pos
         await using var configured = app.WithWebHostBuilder(builder => builder.UseSetting("Generation:MinImages", "1").UseSetting("Generation:MinTextLength", "5"));
         using var configuredClient = configured.CreateClient();
         var demo = await configuredClient.GetFromJsonAsync<TopicDetailsDto>($"/topics/{demoId}");
-        Assert.True(demo!.IsEligible);
-        Assert.Null(demo.IneligibilityReason);
+        Assert.False(demo!.IsEligible);
+        Assert.Equal("Not enough freely licensed images: 1 of 4.", demo.IneligibilityReason);
         Assert.Equal("Земля", Assert.Single(demo.Snapshot!.Images).Description);
         using var missing = await client.GetAsync($"/topics/{Guid.NewGuid()}");
         Assert.Equal(HttpStatusCode.NotFound, missing.StatusCode);

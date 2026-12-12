@@ -125,13 +125,19 @@ public sealed class Quiz : AggregateRoot
     /// </summary>
     private static void ValidatePool(SourceSnapshot source, QuizKind kind, QuestionContent[] pool)
     {
-        if (pool.Length != 6)
-            throw new ArgumentException("The pool must contain six questions.", nameof(pool));
+        if (kind == QuizKind.PictureGuess ? pool.Length is < 4 or > 6 : pool.Length != 6)
+            throw new ArgumentException("Picture Guess requires four to six questions. Other quizzes require six.", nameof(pool));
         foreach (var question in pool)
             ValidateQuestion(source, question);
 
-        if (pool.GroupBy(item => item.Difficulty).Count(group => group.Count() == 2) != 3)
-            throw new ArgumentException("Two questions per difficulty level are required.", nameof(pool));
+        if (Enumerable.Range(1, 3).Any(level => pool.Count(item => item.Difficulty == level) != (pool.Length + 3 - level) / 3))
+            throw new ArgumentException("Invalid distribution of difficulty levels.", nameof(pool));
+        var images = pool.Where(item => item.ImageId.HasValue).Select(item => item.ImageId).ToArray();
+        if (images.Distinct().Count() != images.Length)
+            throw new ArgumentException("Each image must be used only once per quiz.", nameof(pool));
+        var statements = pool.Where(item => item.Mechanic == Mechanic.TrueFalse).ToArray();
+        if (statements.Count(item => item.Options[0].IsCorrect) * 2 != statements.Length)
+            throw new ArgumentException("Use equal numbers of true and false statements.", nameof(pool));
 
         var mechanics = pool.Select(question => question.Mechanic).Distinct().ToArray();
         var allowed = kind switch
@@ -151,7 +157,7 @@ public sealed class Quiz : AggregateRoot
     /// <summary>
     /// Проверяет варианты ответа, цитату и изображение вопроса
     /// </summary>
-    private static void ValidateQuestion(SourceSnapshot source, QuestionContent question)
+    public static void ValidateQuestion(SourceSnapshot source, QuestionContent question)
     {
         ArgumentNullException.ThrowIfNull(question);
         ArgumentException.ThrowIfNullOrWhiteSpace(question.Text);
@@ -162,13 +168,37 @@ public sealed class Quiz : AggregateRoot
         var optionCount = question.Mechanic == Mechanic.TrueFalse ? 2 : 4;
         if (question.Options.IsDefaultOrEmpty || question.Options.Length != optionCount ||
             question.Options.Any(option => string.IsNullOrWhiteSpace(option.Text)) || question.Options.Count(option => option.IsCorrect) != 1 ||
-            question.Options.Select(option => option.Text.Trim()).Distinct(StringComparer.OrdinalIgnoreCase).Count() != optionCount)
+            question.Options.Select(option => Normalize(option.Text)).Distinct(StringComparer.OrdinalIgnoreCase).Count() != optionCount)
             throw new ArgumentException("Options must be unique with exactly one correct answer.", nameof(question));
 
-        if (!source.Fragments.Any(fragment => fragment.Id == question.FragmentId && fragment.Text.Contains(question.EvidenceQuote, StringComparison.Ordinal)))
-            throw new ArgumentException("The evidence quote must appear verbatim in the specified fragment.", nameof(question));
+        var fragment = source.Fragments.SingleOrDefault(item => item.Id == question.FragmentId)
+            ?? throw new ArgumentException("Unknown source fragment.");
+        if (question.Mechanic == Mechanic.TrueFalse)
+        {
+            if (question.Options[0].Text != "True" || question.Options[1].Text != "False")
+                throw new ArgumentException("Expected True and False options.");
+        }
+        else if (question.Text.Contains(question.Options.Single(item => item.IsCorrect).Text.Trim(), StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException("The question contains the correct answer.");
 
-        if (question.Mechanic == Mechanic.ImageReveal ? !source.Images.Any(image => image.Id == question.ImageId) : question.ImageId.HasValue)
-            throw new ArgumentException("Only ImageReveal can use an image from the snapshot.", nameof(question));
+        if (question.Mechanic == Mechanic.ImageReveal)
+        {
+            var image = source.GetUsableImages().SingleOrDefault(item => item.Id == question.ImageId);
+            if (image is null || image.Description != question.EvidenceQuote)
+                throw new ArgumentException("Expected the original image description.");
+        }
+        else if (question.ImageId.HasValue || !ContainsQuote(fragment.Text, question.EvidenceQuote))
+            throw new ArgumentException("Expected a verbatim fragment quote without an image.");
     }
+
+    /// <summary>
+    /// Проверяет цитату с нормализацией только пробельных символов
+    /// </summary>
+    public static bool ContainsQuote(string text, string quote) =>
+        !string.IsNullOrWhiteSpace(quote) && Normalize(text).Contains(Normalize(quote), StringComparison.Ordinal);
+
+    /// <summary>
+    /// Сводит пробельные последовательности к одному пробелу
+    /// </summary>
+    private static string Normalize(string text) => string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
 }

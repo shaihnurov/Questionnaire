@@ -56,7 +56,7 @@ public sealed class GenerationJobTests
         job.SourcesFetched(source);
 
         Assert.Equal(GenerationStage.FetchingSources, job.Stage);
-        Assert.Contains("no images", job.Error);
+        Assert.Contains("at least four images", job.Error);
         Assert.Equal(GenerationState.Failed, job.State);
     }
 }

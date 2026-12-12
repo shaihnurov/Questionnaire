@@ -17,8 +17,9 @@ public sealed record GenerationRequirements(int MinImages = 4, int MinTextLength
 
         var reasons = new List<string>();
         var imageCount = snapshot.GetUsableImages().Count();
-        if (imageCount < MinImages)
-            reasons.Add($"Not enough freely licensed images: {imageCount} of {MinImages}.");
+        var required = Math.Max(4, MinImages);
+        if (imageCount < required)
+            reasons.Add($"Not enough freely licensed images: {imageCount} of {required}.");
         var length = snapshot.Fragments.Sum(fragment => fragment.Text.Length);
         if (length < MinTextLength)
             reasons.Add($"Not enough text: {length} of {MinTextLength} characters.");

@@ -64,9 +64,9 @@ public sealed class GenerationJob : AggregateRoot
 
         if (source.TopicId != TopicId)
             throw new ArgumentException("The snapshot belongs to another topic.", nameof(source));
-        if (source.Images.IsEmpty)
+        if (source.GetUsableImages().Count() < 4)
         {
-            Fail("The source has no images for Picture Guess.");
+            Fail("Picture Guess requires at least four images.");
             return;
         }
 

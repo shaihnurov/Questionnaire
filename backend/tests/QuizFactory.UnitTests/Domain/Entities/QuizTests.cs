@@ -45,6 +45,7 @@ public sealed class QuizTests
     /// Проверяет, что невалидный вопрос не меняет квиз
     /// </summary>
     [Theory]
+    [InlineData("leak")]
     [InlineData("evidence")]
     [InlineData("duplicate")]
     [InlineData("answers")]
@@ -59,6 +60,7 @@ public sealed class QuizTests
         var original = question.Content;
         var invalid = defect switch
         {
+            "leak" => original with { Text = "a" },
             "evidence" => original with { EvidenceQuote = "выдуманная цитата" },
             "duplicate" => original with { Options = original.Options.SetItem(1, new AnswerOption(" a ", false)) },
             "answers" => original with { Options = original.Options.SetItem(1, new AnswerOption("B", true)) },
@@ -81,7 +83,7 @@ public sealed class QuizTests
     {
         var (_, source) = DomainFixture.CreateTopic();
         var pool = DomainFixture.Pool(source, QuizKind.PictureGuess);
-        Assert.Throws<ArgumentException>(() => new Quiz(source, QuizKind.PictureGuess, pool.Take(5)));
+        Assert.Throws<ArgumentException>(() => new Quiz(source, QuizKind.PictureGuess, pool.Take(3)));
         pool[0] = pool[0] with { ImageId = Guid.NewGuid() };
         Assert.Throws<ArgumentException>(() => new Quiz(source, QuizKind.PictureGuess, pool));
     }
@@ -96,5 +98,26 @@ public sealed class QuizTests
         pool[1] = pool[0] with { Text = pool[1].Text };
 
         Assert.Throws<ArgumentException>(() => new Quiz(source, QuizKind.MixedChallenge, pool));
+    }
+
+    /// <summary>
+    /// Проверяет размер пула, баланс и уникальность изображений
+    /// </summary>
+    [Theory]
+    [InlineData(4)]
+    [InlineData(5)]
+    [InlineData(6)]
+    public void AcceptsBalancedPictures(int count)
+    {
+        var (_, source) = DomainFixture.CreateTopic();
+        var pool = DomainFixture.Pool(source, QuizKind.PictureGuess).Take(count).Select((q, i) => q with { Difficulty = i % 3 + 1 }).ToArray();
+        Assert.Equal(count, new Quiz(source, QuizKind.PictureGuess, pool).Questions.Count);
+        Assert.Throws<ArgumentException>(() => new Quiz(source, QuizKind.PictureGuess, pool.Concat(pool)));
+        pool[0] = pool[0] with { ImageId = pool[1].ImageId };
+        Assert.Throws<ArgumentException>(() => new Quiz(source, QuizKind.PictureGuess, pool));
+        Assert.Throws<ArgumentException>(() => new Quiz(source, QuizKind.QuickFacts, DomainFixture.Pool(source).Take(5)));
+        Assert.True(Quiz.ContainsQuote("One   two.", " One\ntwo. "));
+        Assert.False(Quiz.ContainsQuote("One two.", "one two."));
+        Assert.False(Quiz.ContainsQuote("One two.", "One two!"));
     }
 }

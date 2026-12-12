@@ -23,7 +23,7 @@ internal static class DomainFixture
         topic.RecordViews(new DateOnly(2026, 12, 11), 3, 500);
         var fragment = new SourceFragment(Guid.NewGuid(), 1, "Тестовый фрагмент с проверяемой цитатой.");
         var image = new SourceImage(Guid.NewGuid(), new Uri("https://example.test/image.jpg"), "Автор", "CC BY 4.0", new Uri("https://example.test/file"), "Описание");
-        var source = topic.AddSnapshot(new Uri("https://example.test/article"), Now, [fragment], withImage ? [image] : []);
+        var source = topic.AddSnapshot(new Uri("https://example.test/article"), Now, [fragment], withImage ? Enumerable.Range(0, 6).Select(i => image with { Id = Guid.NewGuid(), Url = new Uri($"https://example.test/{i}.jpg") }) : []);
         return (topic, source);
     }
 
@@ -40,11 +40,11 @@ internal static class DomainFixture
                 QuizKind.MixedChallenge => (Mechanic)(index % 3),
                 _ => Mechanic.MultipleChoice
             };
-            return new QuestionContent($"Вопрос {index + 1}", mechanic, index / 2 + 1, source.Fragments[0].Id, "проверяемой цитатой",
+            return new QuestionContent($"Вопрос {index + 1}", mechanic, index / 2 + 1, source.Fragments[0].Id, mechanic == Mechanic.ImageReveal ? "Описание" : "проверяемой цитатой",
                 mechanic == Mechanic.TrueFalse
-                    ? [new("Верно", true), new("Неверно", false)]
+                    ? [new("True", index % 2 == 0), new("False", index % 2 != 0)]
                     : [new("A", true), new("B", false), new("C", false), new("D", false)],
-                mechanic == Mechanic.ImageReveal ? source.Images[0].Id : null);
+                mechanic == Mechanic.ImageReveal ? source.Images[index].Id : null);
         })];
 
     /// <summary>

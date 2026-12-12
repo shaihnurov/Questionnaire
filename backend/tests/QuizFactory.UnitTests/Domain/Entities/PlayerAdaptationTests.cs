@@ -28,7 +28,8 @@ public sealed class PlayerAdaptationTests
         for (var index = 0; index < Attempt.QuestionLimit; index++)
         {
             var served = attempt.ServeNext();
-            attempt.Answer(served.QuestionId, index < correct ? 0 : 1);
+            var options = quiz.FindQuestion(served.QuestionId).Content.Options;
+            attempt.Answer(served.QuestionId, options[0].IsCorrect == (index < correct) ? 0 : 1);
         }
 
         Assert.Equal(4, attempt.Served.Select(item => item.QuestionId).Distinct().Count());
