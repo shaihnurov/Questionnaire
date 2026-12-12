@@ -57,11 +57,12 @@ public sealed class AttemptTests
     /// Проверяет начисление по счётчику дополнительных раскрытий
     /// </summary>
     [Theory]
-    [InlineData(0, 150)]
-    [InlineData(1, 100)]
-    [InlineData(2, 50)]
-    [InlineData(4, 50)]
-    public void ImageScoreUsesRecordedReveals(int reveals, int expected)
+    [InlineData(0, 0, 150)]
+    [InlineData(1, 0, 100)]
+    [InlineData(2, 0, 50)]
+    [InlineData(0, 1, 0)]
+    [InlineData(2, 1, 0)]
+    public void ImageScoreUsesRecordedReveals(int reveals, int optionIndex, int expected)
     {
         var (_, source) = DomainFixture.CreateTopic();
         var quiz = DomainFixture.CreateQuiz(source, QuizKind.PictureGuess);
@@ -74,7 +75,65 @@ public sealed class AttemptTests
             attempt.RevealImage(served.QuestionId);
 
         Assert.Equal(reveals, served.RevealCount);
-        Assert.Equal(expected, attempt.Answer(served.QuestionId, 0));
+        if (reveals == Attempt.RevealLimit)
+        {
+            Assert.Throws<InvalidOperationException>(() => attempt.RevealImage(served.QuestionId));
+            Assert.Equal(Attempt.RevealLimit, served.RevealCount);
+        }
+        Assert.Equal(expected, attempt.Answer(served.QuestionId, optionIndex));
         Assert.Throws<InvalidOperationException>(() => attempt.RevealImage(served.QuestionId));
+    }
+
+    /// <summary>
+    /// Проверяет штраф первым ответом и единый расчёт накопленного счёта
+    /// </summary>
+    [Fact]
+    public void FirstTrueFalsePenaltyIsCountedInLaterScore()
+    {
+        var (_, source) = DomainFixture.CreateTopic();
+        var quiz = DomainFixture.CreateQuiz(source, QuizKind.TrueOrFalse);
+        quiz.MarkReady();
+        var attempt = new Attempt(Guid.NewGuid(), quiz, source);
+
+        for (var index = 0; index < Attempt.QuestionLimit; index++)
+        {
+            var served = attempt.ServeNext();
+            var options = attempt.Pool.Single(item => item.QuestionId == served.QuestionId).Options;
+            var chosen = Enumerable.Range(0, options.Length).Single(option => options[option].IsCorrect == (index != 0));
+            Assert.Equal(index == 0 ? -50 : 100, attempt.Answer(served.QuestionId, chosen));
+            Assert.Equal(Math.Max(0, index * 100 - 50), attempt.Score);
+        }
+
+        Assert.True(attempt.IsCompleted);
+        Assert.Equal(250, attempt.Score);
+        Assert.Equal(400, attempt.GetMaximumScore());
+    }
+
+    /// <summary>
+    /// Проверяет обе границы целевой сложности и уникальность выданных вопросов
+    /// </summary>
+    [Theory]
+    [InlineData(0, 3, 100)]
+    [InlineData(1, 1, 0)]
+    public void DifficultyStaysInRangeAndServesDistinctQuestions(int choice, int bound, int points)
+    {
+        var (_, source) = DomainFixture.CreateTopic();
+        var quiz = DomainFixture.CreateQuiz(source);
+        quiz.MarkReady();
+        var attempt = new Attempt(Guid.NewGuid(), quiz, source);
+        var questionIds = new HashSet<Guid>();
+
+        for (var index = 0; index < Attempt.QuestionLimit; index++)
+        {
+            var served = attempt.ServeNext();
+            Assert.True(questionIds.Add(served.QuestionId));
+            Assert.Equal(index == 0 ? 2 : bound, served.TargetDifficulty);
+            Assert.Equal(points, attempt.Answer(served.QuestionId, choice));
+            Assert.Equal(bound, attempt.TargetDifficulty);
+        }
+
+        Assert.Equal(4 * points, attempt.Score);
+        Assert.Equal(400, attempt.GetMaximumScore());
+        Assert.Throws<InvalidOperationException>(attempt.ServeNext);
     }
 }

@@ -1,8 +1,10 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using QuizFactory.Application.Common.Interfaces.Repositories;
+using QuizFactory.Application.Features.Play;
 using QuizFactory.Application.Features.Quizzes;
 using QuizFactory.Domain.Entities;
+using QuizFactory.Domain.Enums;
 using QuizFactory.Persistence.Context;
 
 namespace QuizFactory.Persistence.Repositories;
@@ -93,6 +95,25 @@ internal sealed class QuizRepository(QuizFactoryDbContext db, DbContextOptions<Q
     /// <inheritdoc/>
     public Task<SourceSnapshot?> GetSourceSnapshotAsync(Guid topicId, Guid snapshotId, CancellationToken cancellationToken) =>
         db.Set<SourceSnapshot>().AsNoTracking().SingleOrDefaultAsync(source => source.TopicId == topicId && source.Id == snapshotId, cancellationToken);
+
+    /// <inheritdoc/>
+    public async Task<IReadOnlyList<PlayQuizDto>> ListReadyAsync(CancellationToken cancellationToken)
+    {
+        var rows = await (from quiz in db.Set<Quiz>().AsNoTracking()
+                          where quiz.Status == QuizStatus.ReadyForPublication
+                          join topic in db.Set<Topic>() on quiz.TopicId equals topic.Id
+                          orderby topic.Title, quiz.Kind, quiz.Id
+                          select new { quiz.Id, quiz.Kind, topic.Title, QuestionCount = quiz.Questions.Count(question => question.IsEnabled) })
+            .ToArrayAsync(cancellationToken);
+        return rows.Select(row => new PlayQuizDto(row.Id, row.Kind.ToString(), row.Title, row.QuestionCount)).ToArray();
+    }
+
+    /// <inheritdoc/>
+    public Task<Uri> GetOriginalSourceUrlAsync(Guid quizId, CancellationToken cancellationToken) =>
+        (from quiz in db.Set<Quiz>().AsNoTracking()
+         where quiz.Id == quizId
+         join source in db.Set<SourceSnapshot>() on new { quiz.TopicId, Id = quiz.SourceSnapshotId } equals new { source.TopicId, source.Id }
+         select source.Url).SingleAsync(cancellationToken);
 
     /// <inheritdoc/>
     public async Task<bool> SaveEditorChangesAsync(CancellationToken cancellationToken)

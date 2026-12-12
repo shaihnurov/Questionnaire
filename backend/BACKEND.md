@@ -98,3 +98,11 @@ From the `backend/` directory, run `dotnet run --project src/QuizFactory.Api`. T
 - `GET /topics/{id}` возвращает список всех викторин темы в `quizzes`. `GET /quizzes/{id}` возвращает статус, версию, исходную ревизию и все вопросы с правильными ответами, фрагментами, доказательствами и атрибуцией изображений.
 - `PUT /quizzes/{id}/questions/{questionId}` принимает `version`, `text` и `options` с полями `text` и `isCorrect`. `POST /quizzes/{id}/questions/{questionId}/disable`, `POST /quizzes/{id}/questions/{questionId}/enable` и `POST /quizzes/{id}/ready` принимают `version`. Успешный ответ каждой команды содержит `id`, `status` и актуальную `version`.
 - При устаревшей версии возвращается `409 quiz_version_conflict`. При отказе в готовности из-за количества вопросов возвращается `422 insufficient_enabled_questions` с полями `requiredEnabledQuestions` и `enabledQuestions`.
+
+## Игровой API
+
+- Все игровые запросы требуют непустой GUID в `X-Player-Id`. Некорректный заголовок возвращает `400 invalid_player_id`. Чужая и неизвестная попытка возвращают `404 attempt_not_found`.
+- `GET /play/quizzes` возвращает квизы в статусе `ReadyForPublication`, название темы и число включённых вопросов. `POST /play/quizzes/{id}/attempts` создаёт попытку с первым вопросом, возвращает `201` и ссылку на состояние в `Location`.
+- `GET /attempts/{id}` возвращает прогресс, счёт, серию и текущий вопрос без ключа ответа, доказательства и атрибуции изображения. `POST /attempts/{id}/reveal` принимает `questionId` и `expectedRevealCount`. Сервер хранит максимум два раскрытия для неотвеченного Image Reveal.
+- `POST /attempts/{id}/answer` принимает `questionId` и `optionIndex` с нуля. Ответ содержит разбор и новое состояние. Ответ и раскрытие для вопроса вне текущей позиции возвращают `409 question_not_current` без изменения попытки. Несовпадение счётчика раскрытий для текущего вопроса возвращает `409 reveal_conflict`.
+- `GET /attempts/{id}/result` возвращает счёт, максимум, лучшую серию и разбор снимка. До завершения возвращается `409 result_not_ready`. Редакторские правки входят в новые попытки после повторной публикации. Начатые попытки сохраняют свой пул.

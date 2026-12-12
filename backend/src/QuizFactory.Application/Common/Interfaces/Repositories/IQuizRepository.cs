@@ -1,3 +1,4 @@
+using QuizFactory.Application.Features.Play;
 using QuizFactory.Application.Features.Quizzes;
 using QuizFactory.Domain.Entities;
 
@@ -37,6 +38,16 @@ public interface IQuizRepository
     /// Читает список викторин темы для редактора
     /// </summary>
     Task<IReadOnlyList<QuizSummaryDto>> ListEditorQuizzesAsync(Guid topicId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Читает опубликованные викторины с размером включённого пула
+    /// </summary>
+    Task<IReadOnlyList<PlayQuizDto>> ListReadyAsync(CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Читает адрес закреплённой ревизии источника
+    /// </summary>
+    Task<Uri> GetOriginalSourceUrlAsync(Guid quizId, CancellationToken cancellationToken);
 
     /// <summary>
     /// Читает исходный снимок викторины для проверки правки

@@ -4,6 +4,303 @@
  */
 
 export interface paths {
+    "/attempts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-Player-Id": string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["AttemptStateDto"];
+                        "application/json": components["schemas"]["AttemptStateDto"];
+                        "text/json": components["schemas"]["AttemptStateDto"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/attempts/{id}/reveal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-Player-Id": string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["RevealRequest"];
+                    "text/json": components["schemas"]["RevealRequest"];
+                    "application/*+json": components["schemas"]["RevealRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["AttemptStateDto"];
+                        "application/json": components["schemas"]["AttemptStateDto"];
+                        "text/json": components["schemas"]["AttemptStateDto"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/attempts/{id}/answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-Player-Id": string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AnswerRequest"];
+                    "text/json": components["schemas"]["AnswerRequest"];
+                    "application/*+json": components["schemas"]["AnswerRequest"];
+                };
+            };
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["AnswerResponseDto"];
+                        "application/json": components["schemas"]["AnswerResponseDto"];
+                        "text/json": components["schemas"]["AnswerResponseDto"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/attempts/{id}/result": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-Player-Id": string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["AttemptResultDto"];
+                        "application/json": components["schemas"]["AttemptResultDto"];
+                        "text/json": components["schemas"]["AttemptResultDto"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/topics/{id}/generate": {
         parameters: {
             query?: never;
@@ -251,6 +548,130 @@ export interface paths {
         };
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/play/quizzes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-Player-Id": string;
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description OK */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["PlayQuizDto"][];
+                        "application/json": components["schemas"]["PlayQuizDto"][];
+                        "text/json": components["schemas"]["PlayQuizDto"][];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/play/quizzes/{id}/attempts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: {
+            parameters: {
+                query?: never;
+                header: {
+                    "X-Player-Id": string;
+                };
+                path: {
+                    id: string;
+                };
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Created */
+                201: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["AttemptStateDto"];
+                        "application/json": components["schemas"]["AttemptStateDto"];
+                        "text/json": components["schemas"]["AttemptStateDto"];
+                    };
+                };
+                /** @description Bad Request */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Not Found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+                /** @description Conflict */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "text/plain": components["schemas"]["ProblemDetails"];
+                        "application/json": components["schemas"]["ProblemDetails"];
+                        "text/json": components["schemas"]["ProblemDetails"];
+                    };
+                };
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -794,9 +1215,81 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        AnswerFeedbackDto: {
+            question: components["schemas"]["PlayQuestionDto"];
+            isCorrect: boolean;
+            chosenOption: components["schemas"]["PlayOptionDto"];
+            correctOption: components["schemas"]["PlayOptionDto"];
+            /** Format: int32 */
+            points: number | string;
+            evidenceQuote: string;
+            fragment: components["schemas"]["PlayFragmentDto"];
+            /** Format: uri */
+            sourceUrl: string;
+            imageAttribution: null | components["schemas"]["PlayImageAttributionDto"];
+        };
         AnswerOptionDto: {
             text: string;
             isCorrect: boolean;
+        };
+        AnswerRequest: {
+            /** Format: uuid */
+            questionId: string;
+            /** Format: int32 */
+            optionIndex: number | string;
+        };
+        AnswerResponseDto: {
+            feedback: components["schemas"]["AnswerFeedbackDto"];
+            state: components["schemas"]["AttemptStateDto"];
+        };
+        AttemptResultDto: {
+            /** Format: uuid */
+            attemptId: string;
+            /** Format: uuid */
+            quizId: string;
+            /** Format: int32 */
+            score: number | string;
+            /** Format: int32 */
+            maximumScore: number | string;
+            /** Format: int32 */
+            bestStreak: number | string;
+            questions: components["schemas"]["AttemptReviewDto"][];
+        };
+        AttemptReviewDto: {
+            /** Format: uuid */
+            questionId: string;
+            /** Format: int32 */
+            position: number | string;
+            text: string;
+            chosenOption: components["schemas"]["PlayOptionDto"];
+            correctOption: components["schemas"]["PlayOptionDto"];
+            isCorrect: boolean;
+            /** Format: int32 */
+            points: number | string;
+            /** Format: int32 */
+            targetDifficulty: number | string;
+            /** Format: int32 */
+            servedDifficulty: number | string;
+            evidenceQuote: string;
+            /** Format: uri */
+            sourceUrl: string;
+            imageAttribution: null | components["schemas"]["PlayImageAttributionDto"];
+        };
+        AttemptStateDto: {
+            /** Format: uuid */
+            attemptId: string;
+            /** Format: uuid */
+            quizId: string;
+            /** Format: int32 */
+            score: number | string;
+            /** Format: int32 */
+            currentStreak: number | string;
+            /** Format: int32 */
+            answeredCount: number | string;
+            /** Format: int32 */
+            questionCount: number | string;
+            isCompleted: boolean;
+            currentQuestion: null | components["schemas"]["PlayQuestionDto"];
         };
         DailyViews: {
             /** Format: date */
@@ -828,6 +1321,50 @@ export interface components {
         GenerationStatusDto: {
             isConfigured: boolean;
             reason: null | string;
+        };
+        PlayFragmentDto: {
+            /** Format: uuid */
+            id: string;
+            /** Format: int32 */
+            number: number | string;
+            text: string;
+        };
+        PlayImageAttributionDto: {
+            author: string;
+            license: string;
+            /** Format: uri */
+            filePage: string;
+        };
+        PlayOptionDto: {
+            /** Format: int32 */
+            optionIndex: number | string;
+            text: string;
+        };
+        PlayQuestionDto: {
+            /** Format: uuid */
+            questionId: string;
+            /** Format: int32 */
+            position: number | string;
+            text: string;
+            mechanic: string;
+            /** Format: int32 */
+            targetDifficulty: number | string;
+            /** Format: int32 */
+            servedDifficulty: number | string;
+            options: string[];
+            /** Format: int32 */
+            revealCount: number | string;
+            /** Format: uri */
+            imageUrl: null | string;
+            imageAlt: null | string;
+        };
+        PlayQuizDto: {
+            /** Format: uuid */
+            id: string;
+            kind: string;
+            topicTitle: string;
+            /** Format: int32 */
+            questionCount: number | string;
         };
         ProblemDetails: {
             type?: null | string;
@@ -936,6 +1473,12 @@ export interface components {
         QuizVersionRequest: {
             /** Format: int64 */
             version: number | string;
+        };
+        RevealRequest: {
+            /** Format: uuid */
+            questionId: string;
+            /** Format: int32 */
+            expectedRevealCount: number | string;
         };
         SourceFragment: {
             /** Format: uuid */

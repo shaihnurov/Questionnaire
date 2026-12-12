@@ -1,0 +1,126 @@
+using QuizFactory.Application.Common.Interfaces;
+using QuizFactory.Application.Common.Interfaces.Repositories;
+using QuizFactory.Domain.Entities;
+using QuizFactory.Domain.Enums;
+
+namespace QuizFactory.Application.Features.Play;
+
+/// <summary>
+/// Выполняет игровые сценарии над снимком попытки
+/// </summary>
+internal sealed class PlayService(IAttemptRepository attempts, IQuizRepository quizzes, IStartingDifficultyProvider startingDifficulty)
+{
+    /// <summary>
+    /// Читает каталог опубликованных викторин
+    /// </summary>
+    public Task<IReadOnlyList<PlayQuizDto>> ListAsync(CancellationToken token) => quizzes.ListReadyAsync(token);
+
+    /// <summary>
+    /// Сохраняет новую попытку с первым вопросом
+    /// </summary>
+    public async Task<AttemptStateDto> StartAsync(Guid quizId, Guid playerId, CancellationToken token)
+    {
+        var quiz = await quizzes.GetAsync(quizId, token) ?? throw new PlayException(404, "quiz_not_found", "Quiz not found.");
+        if (quiz.Status != QuizStatus.ReadyForPublication)
+            throw new PlayException(409, "quiz_not_ready", "This quiz is not ready to play.");
+
+        var source = await quizzes.GetSourceSnapshotAsync(quiz.TopicId, quiz.SourceSnapshotId, token)
+            ?? throw new InvalidOperationException("The original quiz snapshot is missing.");
+        var attempt = new Attempt(playerId, quiz, source, await startingDifficulty.GetAsync(playerId, token));
+        var first = attempt.ServeNext();
+        attempts.Add(attempt);
+        await SaveAsync(attempt, first.QuestionId, token);
+        return PlayMapping.State(attempt);
+    }
+
+    /// <summary>
+    /// Читает текущее состояние попытки игрока
+    /// </summary>
+    public async Task<AttemptStateDto> ReadAsync(Guid attemptId, Guid playerId, CancellationToken token) =>
+        PlayMapping.State(await LoadAsync(attemptId, playerId, false, token));
+
+    /// <summary>
+    /// Сохраняет раскрытие для ожидаемого вопроса и уровня
+    /// </summary>
+    public async Task<AttemptStateDto> RevealAsync(Guid attemptId, Guid playerId, Guid questionId, int expectedRevealCount, CancellationToken token)
+    {
+        var attempt = await LoadAsync(attemptId, playerId, true, token);
+        var pending = RequireCurrentQuestion(attempt, questionId);
+        if (pending.RevealCount != expectedRevealCount)
+            throw new PlayException(409, "reveal_conflict", "This reveal is no longer available.");
+
+        try
+        {
+            attempt.RevealImage(questionId);
+        }
+        catch (InvalidOperationException error)
+        {
+            throw new PlayException(409, "reveal_unavailable", error.Message);
+        }
+        await SaveAsync(attempt, questionId, token);
+        return PlayMapping.State(attempt);
+    }
+
+    /// <summary>
+    /// Атомарно сохраняет ответ и выдачу следующего вопроса
+    /// </summary>
+    public async Task<AnswerResponseDto> AnswerAsync(Guid attemptId, Guid playerId, Guid questionId, int optionIndex, CancellationToken token)
+    {
+        var attempt = await LoadAsync(attemptId, playerId, true, token);
+        var served = RequireCurrentQuestion(attempt, questionId);
+
+        var snapshot = attempt.Pool.Single(item => item.QuestionId == questionId);
+        if (optionIndex < 0 || optionIndex >= snapshot.Options.Length)
+            throw new PlayException(400, "invalid_option_index", "Choose an available answer option.");
+
+        var sourceUrl = await quizzes.GetOriginalSourceUrlAsync(attempt.QuizId, token);
+        attempt.Answer(questionId, optionIndex);
+        if (!attempt.IsCompleted)
+            attempt.ServeNext();
+
+        await SaveAsync(attempt, questionId, token);
+        return new AnswerResponseDto(PlayMapping.Feedback(served, snapshot, sourceUrl), PlayMapping.State(attempt));
+    }
+
+    /// <summary>
+    /// Читает результат только после последнего ответа
+    /// </summary>
+    public async Task<AttemptResultDto> ResultAsync(Guid attemptId, Guid playerId, CancellationToken token)
+    {
+        var attempt = await LoadAsync(attemptId, playerId, false, token);
+        if (!attempt.IsCompleted)
+            throw new PlayException(409, "result_not_ready", "This attempt is still in progress.");
+
+        var sourceUrl = await quizzes.GetOriginalSourceUrlAsync(attempt.QuizId, token);
+        return PlayMapping.Result(attempt, sourceUrl);
+    }
+
+    /// <summary>
+    /// Загружает только попытку указанного игрока
+    /// </summary>
+    private async Task<Attempt> LoadAsync(Guid attemptId, Guid playerId, bool trackChanges, CancellationToken token) =>
+        await attempts.GetOwnedAsync(attemptId, playerId, trackChanges, token)
+        ?? throw new PlayException(404, "attempt_not_found", "Attempt not found.");
+
+    /// <summary>
+    /// Проверяет, что команда относится к текущему неотвеченному вопросу
+    /// </summary>
+    private static ServedQuestion RequireCurrentQuestion(Attempt attempt, Guid questionId) =>
+        attempt.Served.SingleOrDefault(item => item.AnswerIndex is null && item.QuestionId == questionId)
+        ?? throw new PlayException(409, "question_not_current", "This question is not current.");
+
+    /// <summary>
+    /// При конфликте записи определяет, остался ли вопрос текущим
+    /// </summary>
+    private async Task SaveAsync(Attempt attempt, Guid questionId, CancellationToken token)
+    {
+        if (await attempts.TrySaveChangesAsync(token))
+            return;
+
+        var persisted = await attempts.GetOwnedAsync(attempt.Id, attempt.PlayerId, false, token);
+        if (persisted is not null)
+            RequireCurrentQuestion(persisted, questionId);
+
+        throw new PlayException(409, "attempt_version_conflict", "This attempt changed. Reload its current state.");
+    }
+}

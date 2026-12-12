@@ -20,6 +20,11 @@ public sealed class Attempt : AggregateRoot
     public const int QuestionLimit = 4;
 
     /// <summary>
+    /// Максимальное число дополнительных раскрытий
+    /// </summary>
+    public const int RevealLimit = 2;
+
+    /// <summary>
     /// Идентификатор анонимного игрока
     /// </summary>
     public Guid PlayerId { get; private set; }
@@ -114,6 +119,8 @@ public sealed class Attempt : AggregateRoot
         var served = GetPendingQuestion(questionId);
         if (GetSnapshot(questionId).Mechanic != Mechanic.ImageReveal)
             throw new InvalidOperationException("Only image questions support reveals.");
+        if (served.RevealCount >= RevealLimit)
+            throw new InvalidOperationException("This question has no reveals left.");
 
         served.Reveal();
         Touch();
@@ -133,7 +140,7 @@ public sealed class Attempt : AggregateRoot
         var correct = question.Options[optionIndex].IsCorrect;
         var points = (question.Mechanic, correct) switch
         {
-            (Mechanic.ImageReveal, true) => 150 - 50 * Math.Min(served.RevealCount, 2),
+            (Mechanic.ImageReveal, true) => 150 - 50 * Math.Min(served.RevealCount, RevealLimit),
             (Mechanic.TrueFalse, false) => -50,
             (_, true) => 100,
             _ => 0

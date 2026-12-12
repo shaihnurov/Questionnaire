@@ -13,6 +13,16 @@ public interface IAttemptRepository
     Task<Attempt?> GetAsync(Guid id, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Загружает попытку владельца, при необходимости отслеживая изменения
+    /// </summary>
+    Task<Attempt?> GetOwnedAsync(Guid id, Guid playerId, bool trackChanges, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Атомарно сохраняет попытку и возвращает false при конфликте записи
+    /// </summary>
+    Task<bool> TrySaveChangesAsync(CancellationToken cancellationToken);
+
+    /// <summary>
     /// Добавляет попытку в текущую единицу работы
     /// </summary>
     void Add(Attempt attempt);

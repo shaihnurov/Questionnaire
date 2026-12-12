@@ -1,3 +1,5 @@
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Controllers;
 using QuizFactory.Api.Controllers;
 using QuizFactory.Api.Middleware;
 using QuizFactory.Application.Common.Interfaces;
@@ -28,9 +30,28 @@ internal static class DependencyInjection
                 client.DefaultRequestHeaders.UserAgent.TryParseAdd(userAgent);
         });
         services.AddControllers();
-        services.AddOpenApi();
+        services.Configure<ApiBehaviorOptions>(options =>
+        {
+            var createResponse = options.InvalidModelStateResponseFactory;
+            options.InvalidModelStateResponseFactory = context =>
+            {
+                var response = createResponse(context);
+                if (context.ActionDescriptor is ControllerActionDescriptor { ControllerName: "Attempts" or "PlayQuizzes" } &&
+                    response is ObjectResult { Value: ProblemDetails problem })
+                    problem.Extensions["code"] = "validation_failed";
+                return response;
+            };
+        });
+        services.AddOpenApi(options => options.AddOperationTransformer((operation, _, _) =>
+        {
+            var header = operation.Parameters?.FirstOrDefault(parameter => parameter.Name == PlayerHeader.Name);
+            if (header is Microsoft.OpenApi.OpenApiParameter parameter)
+                parameter.Required = true;
+            return Task.CompletedTask;
+        }));
         services.AddExceptionHandler<QueueExceptionHandler>();
         services.AddExceptionHandler<QuizEditorExceptionHandler>();
+        services.AddExceptionHandler<PlayExceptionHandler>();
         services.AddExceptionHandler<ValidationExceptionHandler>();
         services.AddExceptionHandler<TopicSourceExceptionHandler>();
         services.AddProblemDetails(options =>
