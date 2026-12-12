@@ -132,19 +132,19 @@ public sealed class GenerationTests(PostgresFixture fixture) : IClassFixture<Pos
             Assert.EndsWith("quiz QuickFacts, round 1: rejected slots [2=duplicate_text]", validationLogs[5].Message);
         if (limit >= 2)
             Assert.EndsWith("quiz QuickFacts, round 2: rejected slots []", validationLogs[6].Message);
-        var allTexts = Enum.GetValues<QuizKind>().SelectMany(kind => Enumerable.Range(1, 6).Select(slot => $"{kind} question {slot}"));
+        var quickFactsTexts = Enumerable.Range(1, 6).Select(slot => $"QuickFacts question {slot}");
         if (limit > 0)
         {
             Assert.Equal([1, 2], RequestedSlots(model.Requests[5]));
             var accepted = AcceptedTexts(model.Requests[5]);
-            Assert.Equal(allTexts.Except(["QuickFacts question 1", "QuickFacts question 2"]).Order(), accepted.Order());
+            Assert.Equal(quickFactsTexts.Skip(2), accepted.Order());
         }
         if (limit >= 2)
         {
             var correction = model.Requests[6];
             Assert.Equal([2], RequestedSlots(correction));
             var accepted = AcceptedTexts(correction);
-            Assert.Equal(allTexts.Except(["QuickFacts question 2"]).Order(), accepted.Order());
+            Assert.Equal(quickFactsTexts.Except(["QuickFacts question 2"]), accepted.Order());
             var rejection = Assert.Single(PromptField(correction, "REJECTION_REASONS").EnumerateArray());
             Assert.Equal(2, rejection.GetProperty("slot").GetInt32());
             Assert.Equal("Duplicate of slot 1: \"QuickFacts question 1\". Write a question about a different fact from a different part of the material.",
@@ -167,6 +167,47 @@ public sealed class GenerationTests(PostgresFixture fixture) : IClassFixture<Pos
         {
             Assert.Equal("Quick Facts, question 2: duplicate of question 1.", job.Error);
         }
+    }
+
+    /// <summary>
+    /// Проверяет сохранение источника и журналирование количества исправлений без текста цитаты
+    /// </summary>
+    [Fact]
+    public async Task LogsRepairedQuoteCount()
+    {
+        const string quote = "Record 01 describes a distinct ‡ event.";
+        var (topic, original) = StubGenerator.CreateTopic();
+        var fragments = original.Fragments.ToArray();
+        fragments[0] = fragments[0] with { Text = $"{quote} The account includes two sentences." };
+        topic.AddSnapshot(original.Url, original.RetrievedAt.AddSeconds(1), fragments, original.Images);
+        await using var scope = fixture.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<QuizFactoryDbContext>();
+        db.Add(topic);
+        await db.SaveChangesAsync();
+        var model = new StubGenerator { Defect = "repair" };
+        var log = new ValidationLog();
+        await using var app = fixture.CreateFactory().WithWebHostBuilder(builder => builder.UseSetting("Generation:MinTextLength", "1")
+            .UseSetting("Llm:BaseUrl", "http://localhost/v1").UseSetting("Llm:Model", "test")
+            .ConfigureServices(services => services.AddSingleton<IQuestionGenerator>(model).AddSingleton<ILogger<GenerationWorker>>(log)));
+        using var client = app.CreateClient();
+        var response = await client.PostAsync($"/topics/{topic.Id}/generate", null);
+        Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
+        var job = await WaitAsync(client, response.Headers.Location!.ToString());
+
+        Assert.True(job.State == "Completed", job.Error);
+        Assert.Equal(5, model.Requests.Count);
+        var entry = Assert.Single(log.Messages, entry => entry.Message.Contains("quote_repaired", StringComparison.Ordinal));
+        Assert.Equal(LogLevel.Information, entry.Level);
+        Assert.EndsWith("quiz QuickFacts, round 0: quote_repaired=1", entry.Message);
+        Assert.All(log.Messages, entry =>
+        {
+            Assert.DoesNotContain(quote, entry.Message);
+            Assert.DoesNotContain("Record 01 describes a distinct † event.", entry.Message);
+        });
+        var quiz = await db.Set<Quiz>().AsNoTracking().SingleAsync(item => item.TopicId == topic.Id && item.Kind == QuizKind.QuickFacts);
+        var question = quiz.Questions.First().Content;
+        Assert.Equal(quote, question.EvidenceQuote);
+        Assert.Equal(fragments[0].Id, question.FragmentId);
     }
 
     /// <summary>

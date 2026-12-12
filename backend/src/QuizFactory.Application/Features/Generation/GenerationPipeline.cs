@@ -15,7 +15,7 @@ public sealed class GenerationPipeline(ITopicRepository topics, IQuizRepository 
     /// <summary>
     /// Сохраняет переходы этапов и атомарно фиксирует результат
     /// </summary>
-    public async Task RunAsync(GenerationJob job, Action<QuizKind, int, string> reportValidation, CancellationToken token)
+    public async Task RunAsync(GenerationJob job, Action<QuizKind, int, string, int> reportValidation, CancellationToken token)
     {
         job.Start();
         await unit.SaveChangesAsync(token);
@@ -83,7 +83,7 @@ public sealed class GenerationPipeline(ITopicRepository topics, IQuizRepository 
         void ReportValidation(QuizKind kind, int round, QuizDraft draft)
         {
             var rejected = string.Join(", ", draft.Errors.OrderBy(item => item.Key).Select(item => $"{item.Key}={item.Value.Code}"));
-            reportValidation(kind, round, rejected);
+            reportValidation(kind, round, rejected, draft.RepairedQuoteCount);
         }
     }
 

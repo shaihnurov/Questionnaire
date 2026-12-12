@@ -56,6 +56,8 @@ internal sealed class StubGenerator : IQuestionGenerator
                 var fragment = source["fragments"]!.AsArray().Single(entry => (int)entry!["number"]! == assigned)!;
                 item["fragmentNumber"] = fragment["number"]!.DeepClone();
                 item["evidenceQuote"] = fragment["text"]!.ToString();
+                if (item["mechanic"]!.ToString() == "TrueFalse")
+                    item["text"] = $"Statement {assigned:D2} concerns {kind.ToLowerInvariant()}.";
             }
             if (item["mechanic"]!.ToString() != "TrueFalse")
                 item["options"] = JsonSerializer.SerializeToNode(new[] { "Alpha", "Beta", "Gamma", "Delta" }.Select(text => new { text, isCorrect = text == "Alpha" }));
@@ -71,6 +73,7 @@ internal sealed class StubGenerator : IQuestionGenerator
                 case "missing": first.Remove("evidenceQuote"); break;
                 case "multiple":
                 case "quote": first["evidenceQuote"] = "Altered"; break;
+                case "repair": first["evidenceQuote"] = "Record 01 describes a distinct † event."; break;
                 case "progressive":
                     if (questions.Count == 6)
                     {

@@ -19,7 +19,7 @@ public sealed class ValidationTests
     [Theory]
     [InlineData("missing", "invalid_question_fields")]
     [InlineData("quote", "quote_not_found")]
-    [InlineData("duplicate", "bad_options")]
+    [InlineData("duplicate", "duplicate_options")]
     [InlineData("mechanic", "bad_slot")]
     [InlineData("correct", "bad_options")]
     [InlineData("leak", "invalid_question_content")]
@@ -128,6 +128,9 @@ public sealed class ValidationTests
         const string prefix = "ACCEPTED_QUESTIONS: ";
         var line = prompt.UserPrompt.Split('\n').Single(line => line.StartsWith(prefix, StringComparison.Ordinal));
         var acceptedJson = JsonNode.Parse(line[prefix.Length..])!.AsArray();
+        Assert.Equal(5, acceptedJson.Count);
+        Assert.All(acceptedJson, item => Assert.Equal(2, item!.AsObject().Count));
+        Assert.DoesNotContain("Deep Dive question", line);
         var original = Assert.Single(acceptedJson, item => item!["text"]!.ToString() == "QuickFacts question 1")!;
         Assert.Equal(firstQuote, original["evidenceQuote"]!.ToString());
 
@@ -151,14 +154,15 @@ public sealed class ValidationTests
     [InlineData("record 01 describes a distinct event.\nThe account includes two sentences.", "Record 01 describes a distinct event.", false, true)]
     [InlineData("Record   01 describes a distinct event.", "Record 01 describes a distinct event. The account includes two sentences.", false, true)]
     [InlineData("Record 01 describes a distinct event.", "Record 01 describes a distinct event.", false, true)]
-    [InlineData("Record 99 describes a distinct event.", "Record 01 describes a distinct event.", false, false)]
+    [InlineData("Record 02 describes a distinct event.", "Record 01 describes a distinct event.", false, false)]
     [InlineData("Record 01 describes a distinct event.", "Record 01 describes a distinct event.", true, false)]
     public async Task ValidatesFalseStatementAgainstEvidence(string statement, string quote, bool truth, bool rejected)
     {
         var (topic, source) = StubGenerator.CreateTopic();
-        var context = new QuizContext(QuizKind.TrueOrFalse, [source.Fragments[0]], [], [new(1, "TrueFalse", 1, null, truth, 1)]);
+        var context = new QuizContext(QuizKind.TrueOrFalse, [.. source.Fragments.Take(2)], [], [new(1, "TrueFalse", 1, null, truth, 1)]);
         var prompt = QuestionPrompt.Build(topic.Title, "English", context, [], []);
-        Assert.Contains("change one key detail (name, number or date)", prompt.SystemPrompt);
+        Assert.Contains("with a different name or number taken from the supplied source fragments", prompt.SystemPrompt);
+        Assert.Contains("do not misspell names", prompt.SystemPrompt);
         var response = await new StubGenerator().GenerateAsync(prompt, default);
         var json = JsonNode.Parse(response.Content)!;
         json["questions"]![0]!["text"] = statement;
@@ -209,7 +213,7 @@ public sealed class ValidationTests
     }
 
     /// <summary>
-    /// Отклоняет изменение регистра и цитату из-за пределов окна
+    /// Отклоняет неоднозначную цитату и цитату из-за пределов окна
     /// </summary>
     [Theory]
     [InlineData("record 01 describes a distinct event.")]
@@ -226,6 +230,162 @@ public sealed class ValidationTests
         draft.Accept(response with { Content = json.ToJsonString() }, source, []);
 
         Assert.Equal("quote_not_found", Assert.Single(draft.Errors).Value.Code);
+    }
+
+    /// <summary>
+    /// Исправляет знак сноски, вставку и удаление, сохраняя исходные границы и фрагмент
+    /// </summary>
+    [Theory]
+    [InlineData("The reference uses a double dagger (†) in its notes.")]
+    [InlineData("The refernce uses a double daggger (‡) in its notes.")]
+    public async Task RepairsQuoteFromAnotherFragment(string modelQuote)
+    {
+        const string quote = "The reference uses a double dagger (‡) in its notes.";
+        var (topic, original) = StubGenerator.CreateTopic();
+        var fragments = original.Fragments.ToArray();
+        fragments[1] = fragments[1] with { Text = $"Before {quote} After." };
+        var source = topic.AddSnapshot(original.Url, original.RetrievedAt.AddSeconds(1), fragments, original.Images);
+        var random = new Random(5);
+        var context = QuizContext.Create(source, QuizKind.QuickFacts, 8000, random);
+        var response = await new StubGenerator().GenerateAsync(QuestionPrompt.Build(topic.Title, "English", context, [], []), default);
+        var json = JsonNode.Parse(response.Content)!;
+        json["questions"]![0]!["evidenceQuote"] = modelQuote;
+        var draft = new QuizDraft(context);
+        draft.Accept(response with { Content = json.ToJsonString() }, source, []);
+
+        Assert.Empty(draft.Errors);
+        Assert.Equal(1, draft.RepairedQuoteCount);
+        var question = draft.CreateQuiz(source, Guid.NewGuid(), random).Questions.First().Content;
+        Assert.Equal(source.Fragments[1].Id, question.FragmentId);
+        Assert.Equal(quote, question.EvidenceQuote);
+    }
+
+    /// <summary>
+    /// Отклоняет близкие по расстоянию отрывки и отправляет ближайший только модели
+    /// </summary>
+    [Theory]
+    [InlineData("A herald marked the reference with a section sign (§).")]
+    [InlineData("A herald masked the reference with a section sign (?).")]
+    public async Task RejectsAmbiguousQuote(string secondPassage)
+    {
+        const string closest = "A herald marked the reference with a section sign (§).";
+        const string modelQuote = "A herald marked the reference with a section sign (†).";
+        var (draft, prompt) = await ValidateQuoteAsync(modelQuote, closest, secondPassage);
+
+        var rejection = Assert.Single(draft.Errors).Value;
+        Assert.Equal("quote_not_found", rejection.Code);
+        Assert.Equal(0, draft.RepairedQuoteCount);
+        Assert.DoesNotContain(closest, rejection.Message);
+        Assert.Contains($"Copy this closest source passage exactly: \"{closest}\"", rejection.ModelReason);
+        Assert.Equal(rejection.ModelReason, Assert.Single(ReadPromptArray(prompt, "REJECTION_REASONS"))!["reason"]!.ToString());
+    }
+
+    /// <summary>
+    /// Ограничивает подсказку и проверяет порог сходства 60 процентов
+    /// </summary>
+    [Theory]
+    [InlineData(132, true)]
+    [InlineData(133, false)]
+    public async Task IncludesOnlySimilarSourcePassages(int edits, bool hasHint)
+    {
+        var quote = new string('a', edits) + new string('b', 330 - edits);
+        var modelQuote = new string('x', edits) + quote[edits..];
+        var (draft, _) = await ValidateQuoteAsync(modelQuote, quote);
+        var rejection = Assert.Single(draft.Errors).Value;
+
+        Assert.Equal("quote_not_found", rejection.Code);
+        if (hasHint)
+            Assert.EndsWith($"\"{quote[..300]}\".", rejection.ModelReason);
+        else
+            Assert.Null(rejection.ModelReason);
+    }
+
+    /// <summary>
+    /// Проверяет цитату по заданным фрагментам окна и собирает запрос исправления
+    /// </summary>
+    private static async Task<(QuizDraft Draft, QuestionRequest Prompt)> ValidateQuoteAsync(string modelQuote, params string[] passages)
+    {
+        var (topic, original) = StubGenerator.CreateTopic();
+        var fragments = passages.Select((passage, index) => original.Fragments[index] with { Text = passage }).ToArray();
+        var source = topic.AddSnapshot(original.Url, original.RetrievedAt.AddSeconds(1), fragments, original.Images);
+        var context = new QuizContext(QuizKind.QuickFacts, fragments, [], [new(1, "MultipleChoice", 1, null, null, 1)]);
+        var initial = QuestionPrompt.Build(topic.Title, "English", context, [], []);
+        var response = await new StubGenerator().GenerateAsync(initial, default);
+        var json = JsonNode.Parse(response.Content)!;
+        json["questions"]![0]!["evidenceQuote"] = modelQuote;
+        var draft = new QuizDraft(context);
+        List<AcceptedQuestion> accepted = [];
+        draft.Accept(response with { Content = json.ToJsonString() }, source, accepted);
+        return (draft, QuestionPrompt.Build(topic.Title, "English", context, draft.Errors, accepted));
+    }
+
+    /// <summary>
+    /// Читает массив JSON из запроса к модели
+    /// </summary>
+    private static JsonArray ReadPromptArray(QuestionRequest prompt, string name)
+    {
+        var prefix = name + ": ";
+        var line = prompt.UserPrompt.Split('\n').Single(line => line.StartsWith(prefix, StringComparison.Ordinal));
+        return JsonNode.Parse(line[prefix.Length..])!.AsArray();
+    }
+
+    /// <summary>
+    /// Сравнивает слова вариантов без учёта порядка и регистра с учётом числа повторов
+    /// </summary>
+    [Theory]
+    [InlineData(QuizKind.QuickFacts, "ice RED, red", true)]
+    [InlineData(QuizKind.PictureGuess, "ice RED, red", true)]
+    [InlineData(QuizKind.QuickFacts, "ice red", false)]
+    public async Task ValidatesOptionWordCounts(QuizKind kind, string option, bool rejected)
+    {
+        var (topic, source) = StubGenerator.CreateTopic();
+        var context = QuizContext.Create(source, kind, 8000, new Random(5));
+        var response = await new StubGenerator().GenerateAsync(QuestionPrompt.Build(topic.Title, "English", context, [], []), default);
+        var json = JsonNode.Parse(response.Content)!;
+        var options = json["questions"]![0]!["options"]!;
+        options[0]!["text"] = "Red red ice";
+        options[1]!["text"] = option;
+        var draft = new QuizDraft(context);
+        draft.Accept(response with { Content = json.ToJsonString() }, source, []);
+
+        if (rejected)
+            Assert.Equal("duplicate_options", Assert.Single(draft.Errors).Value.Code);
+        else
+            Assert.Empty(draft.Errors);
+    }
+
+    /// <summary>
+    /// Проверяет границы имён и чисел, начало предложения и замену именем из окна
+    /// </summary>
+    [Theory]
+    [InlineData("Instead, Alce won in 1932.", false, true)]
+    [InlineData("Instead, Alce won in 1932.", true, true)]
+    [InlineData("Instead, Alice won in 193.", false, true)]
+    [InlineData("193 entrants saw Bob win.", true, true)]
+    [InlineData("Instead, Bob won in 1932.", false, false)]
+    [InlineData("Unexpectedly, Alice won in 1940.", false, false)]
+    [InlineData("First, Alice competed. Then Bob won in 1932.", false, false)]
+    [InlineData("First, Alice competed. Then Alce won in 1932.", false, true)]
+    public async Task ValidatesStatementEntities(string statement, bool truth, bool rejected)
+    {
+        var (topic, original) = StubGenerator.CreateTopic();
+        SourceFragment[] fragments = [original.Fragments[0] with { Text = "Alice won in 1932." }, original.Fragments[1] with { Text = "Bob entered in 1940." }];
+        var source = topic.AddSnapshot(original.Url, original.RetrievedAt.AddSeconds(1), fragments, original.Images);
+        var context = new QuizContext(QuizKind.TrueOrFalse, fragments, [], [new(1, "TrueFalse", 1, null, truth, 1)]);
+        var response = await new StubGenerator().GenerateAsync(QuestionPrompt.Build(topic.Title, "English", context, [], []), default);
+        var json = JsonNode.Parse(response.Content)!;
+        json["questions"]![0]!["text"] = statement;
+        var draft = new QuizDraft(context);
+        draft.Accept(response with { Content = json.ToJsonString() }, source, []);
+
+        if (rejected)
+        {
+            var error = Assert.Single(draft.Errors).Value;
+            Assert.Equal("unknown_entity", error.Code);
+            Assert.Equal("Use only names and numbers from the source and do not misspell names", error.Message);
+        }
+        else
+            Assert.Empty(draft.Errors);
     }
 
     /// <summary>
