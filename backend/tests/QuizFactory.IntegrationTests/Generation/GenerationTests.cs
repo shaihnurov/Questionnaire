@@ -127,9 +127,9 @@ public sealed class GenerationTests(PostgresFixture fixture) : IClassFixture<Pos
             Assert.Equal(LogLevel.Information, entry.Level);
             Assert.Matches(@"^Generation job [0-9a-f-]+, quiz \w+, round \d+: rejected slots \[(?:\d+=\w+(?:, \d+=\w+)*)?\]$", entry.Message);
         });
-        Assert.EndsWith("quiz QuickFacts, round 0: rejected slots [1=evidence_not_found, 2=wrong_mechanic_or_difficulty]", validationLogs[0].Message);
+        Assert.EndsWith("quiz QuickFacts, round 0: rejected slots [1=quote_not_found, 2=bad_slot]", validationLogs[0].Message);
         if (limit > 0)
-            Assert.EndsWith("quiz QuickFacts, round 1: rejected slots [2=duplicate_question]", validationLogs[5].Message);
+            Assert.EndsWith("quiz QuickFacts, round 1: rejected slots [2=duplicate_text]", validationLogs[5].Message);
         if (limit >= 2)
             Assert.EndsWith("quiz QuickFacts, round 2: rejected slots []", validationLogs[6].Message);
         var allTexts = Enum.GetValues<QuizKind>().SelectMany(kind => Enumerable.Range(1, 6).Select(slot => $"{kind} question {slot}"));

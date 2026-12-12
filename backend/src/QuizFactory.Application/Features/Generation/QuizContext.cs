@@ -29,7 +29,9 @@ public sealed record QuizContext(QuizKind Kind, SourceFragment[] Fragments, Imag
         var chosen = source.GetUsableImages().OrderByDescending(image => image.Description.Length).Take(count).ToArray();
         var remaining = (long)budget - chosen.Sum(image => (long)image.Description.Length);
         var length = source.Fragments.Sum(item => item.Text.Length);
-        var reserve = kind == QuizKind.MixedChallenge ? Math.Min(remaining - chosen.Length, Math.Min(remaining / 2, length / 4)) : 0;
+        var reserve = kind == QuizKind.MixedChallenge
+            ? Math.Min(remaining - chosen.Length, Math.Max(Math.Min(4, source.Fragments.Length), Math.Min(remaining / 2, length / 4)))
+            : 0;
         if (remaining < chosen.Length + (kind == QuizKind.PictureGuess ? 0 : 1) || length < 4)
             throw new GenerationException("Insufficient source material or context budget. Check Generation__MaxSourceChars.");
 
@@ -45,7 +47,7 @@ public sealed record QuizContext(QuizKind Kind, SourceFragment[] Fragments, Imag
     }
 
     /// <summary>
-    /// Назначает непересекающиеся области с учётом границ абзацев
+    /// Расширяет окно вперёд от начала области в пределах бюджета
     /// </summary>
     private static SourceFragment[] Window(SourceSnapshot source, QuizKind kind, int length, int budget)
     {
@@ -71,34 +73,43 @@ public sealed record QuizContext(QuizKind Kind, SourceFragment[] Fragments, Imag
             return space >= 0 && space - local < length / 12 ? target + space - local : target;
         }
 
-        var start = index == 0 ? 0 : Boundary(index);
-        var end = index == 3 ? length : Boundary(index + 1);
-        var size = Math.Min(end - start, budget);
-        start += index switch { 0 => 0, 3 => end - start - size, _ => (end - start - size) / 2 };
-        end = start + size;
-        var result = new List<SourceFragment>();
-        offset = 0;
-        foreach (var fragment in source.Fragments)
+        var minimum = Math.Min(4, Math.Min(source.Fragments.Length, budget));
+        var lastStart = source.Fragments.Length - minimum;
+        var start = index == 0 || lastStart == 0 ? 0 : Math.Min(Boundary(index), boundaries[lastStart - 1]);
+        var first = boundaries.FindIndex(end => end > start);
+        var local = first == 0 ? start : start - boundaries[first - 1];
+        var candidates = source.Fragments.Skip(first).Select((fragment, position) =>
         {
-            var left = Math.Max(0, start - offset);
-            var right = Math.Min(fragment.Text.Length, end - offset);
-            if (left < right)
+            var text = fragment.Text[(position == 0 ? local : 0)..];
+            if (position == 0 && local > 0 && !char.IsWhiteSpace(fragment.Text[local - 1]) && !char.IsWhiteSpace(text[0]))
             {
-                var text = fragment.Text[left..right];
-                var firstSpace = text.IndexOf(' ');
-                var lastSpace = text.LastIndexOf(' ');
-                if (firstSpace >= 0 && firstSpace < lastSpace)
-                {
-                    if (right < fragment.Text.Length && !char.IsWhiteSpace(fragment.Text[right]))
-                        text = text[..lastSpace];
-                    if (left > 0 && !char.IsWhiteSpace(fragment.Text[left - 1]))
-                        text = text[firstSpace..];
-                }
-                text = text.Trim();
-                if (text.Length > 0)
-                    result.Add(fragment with { Text = text });
+                var space = text.IndexOf(' ');
+                if (space >= 0 && space < text.Length - 1)
+                    text = text[space..];
             }
-            offset += fragment.Text.Length;
+            return fragment with { Text = text.Trim() };
+        }).Where(fragment => fragment.Text.Length > 0).ToArray();
+
+        var result = new List<SourceFragment>();
+        var shareBudget = candidates.Take(minimum).Sum(fragment => fragment.Text.Length) > budget;
+        foreach (var fragment in candidates)
+        {
+            if (budget == 0)
+                break;
+            var limit = shareBudget && result.Count < minimum ? budget / (minimum - result.Count) : budget;
+            var text = fragment.Text;
+            if (text.Length > limit)
+            {
+                text = text[..limit];
+                var lastSpace = text.LastIndexOf(' ');
+                if (lastSpace > 0 && !char.IsWhiteSpace(fragment.Text[limit]))
+                    text = text[..lastSpace];
+                text = text.TrimEnd();
+            }
+            result.Add(fragment with { Text = text });
+            if (limit == budget && text.Length < fragment.Text.Length)
+                break;
+            budget -= text.Length;
         }
         if (result.Count == 0)
             throw new GenerationException("No text fits the source window. Check Generation__MaxSourceChars.");

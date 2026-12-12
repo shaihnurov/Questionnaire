@@ -31,7 +31,7 @@ public sealed class GenerationPipeline(ITopicRepository topics, IQuizRepository 
         await unit.SaveChangesAsync(token);
 
         var responses = new Dictionary<QuizKind, ModelResponse>();
-        var accepted = new Dictionary<string, AcceptedQuestion>(StringComparer.Ordinal);
+        var accepted = new List<AcceptedQuestion>();
         foreach (var context in contexts)
         {
             responses[context.Kind] = await RequestAsync(topic.Title, context, [], [], token);
@@ -55,7 +55,7 @@ public sealed class GenerationPipeline(ITopicRepository topics, IQuizRepository 
             foreach (var context in rejected)
             {
                 var draft = drafts[context.Kind];
-                var correction = await RequestAsync(topic.Title, context, draft.Errors, accepted.Values, token);
+                var correction = await RequestAsync(topic.Title, context, draft.Errors, accepted, token);
                 draft.Accept(correction, source, accepted);
                 ReportValidation(context.Kind, round + 1, draft);
             }

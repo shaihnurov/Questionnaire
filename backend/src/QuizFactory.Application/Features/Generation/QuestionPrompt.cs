@@ -29,7 +29,7 @@ public static class QuestionPrompt
         };
         var slots = context.Slots.Where(item => errors.Count == 0 || errors.ContainsKey(item.Slot));
         var reasons = errors.Select(pair => new { slot = pair.Key, reason = pair.Value.ModelReason ?? pair.Value.Message });
-        var acceptedQuestions = accepted.Select(item => new { quizKind = item.Kind.ToString(), item.Text, item.EvidenceQuote });
+        var acceptedQuestions = accepted.Select(item => new { quizKind = item.Kind.ToString(), mechanic = item.Mechanic.ToString(), item.Text, item.EvidenceQuote });
         var source = new
         {
             title,
@@ -67,7 +67,9 @@ public static class QuestionPrompt
         5. Do not output URLs, links, HTML, Markdown or additional explanations.
         6. Generate exactly one question for every requested slot.
         7. Preserve the slot number, mechanic and difficulty assigned by the server.
-        8. Do not repeat a question from ACCEPTED_QUESTIONS or another requested slot.
+        8. For MultipleChoice and TrueFalse, do not repeat question text from another
+           text question in ACCEPTED_QUESTIONS or the requested slots.
+           ImageReveal questions may use the same wording for different images.
            Within this quiz, use a different evidence quote for each question,
            including quotes already present in ACCEPTED_QUESTIONS for this QUIZ_KIND.
         9. If the correct answer is longer than 5 characters, do not include
@@ -78,8 +80,8 @@ public static class QuestionPrompt
         - Write a question and exactly four distinct answer options.
         - Exactly one option must have isCorrect set to true.
         - Incorrect options must be plausible but clearly incorrect.
-        - Set fragmentNumber to the slot's assignedFragmentNumber.
-        - Include a verbatim, continuous evidenceQuote from that fragment.
+        - Prefer the slot's assignedFragmentNumber. You may use another supplied fragment.
+        - Include a verbatim, continuous evidenceQuote and set fragmentNumber to its fragment.
         - Preserve the original language, spelling, capitalization and punctuation
           of the evidence quote.
 
@@ -90,9 +92,9 @@ public static class QuestionPrompt
           by the evidence quote.
         - When statementIsTrue is false, change one key detail (name, number or date)
           of the original fact in the evidence quote to make the statement false.
-        - Set fragmentNumber to the slot's assignedFragmentNumber.
-        - Include the original fact as a verbatim, continuous evidenceQuote
-          from that fragment.
+        - Prefer the slot's assignedFragmentNumber. You may use another supplied fragment.
+        - Quote the original fact as a verbatim, continuous evidenceQuote and set
+          fragmentNumber to its fragment.
         - Preserve the original language, spelling, capitalization and punctuation
           of the evidence quote.
         - Do not return answer options, isCorrect or statementIsTrue.

@@ -71,10 +71,6 @@ internal sealed class StubGenerator : IQuestionGenerator
                 case "missing": first.Remove("evidenceQuote"); break;
                 case "multiple":
                 case "quote": first["evidenceQuote"] = "Altered"; break;
-                case "fragment":
-                    first["fragmentNumber"] = questions[1]!["fragmentNumber"]!.DeepClone();
-                    first["evidenceQuote"] = questions[1]!["evidenceQuote"]!.DeepClone();
-                    break;
                 case "progressive":
                     if (questions.Count == 6)
                     {

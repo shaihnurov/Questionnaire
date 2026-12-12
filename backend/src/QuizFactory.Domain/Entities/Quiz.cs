@@ -175,14 +175,14 @@ public sealed class Quiz : AggregateRoot
         if (question.Options.IsDefaultOrEmpty || question.Options.Length != optionCount ||
             question.Options.Any(option => string.IsNullOrWhiteSpace(option.Text)) || question.Options.Count(option => option.IsCorrect) != 1 ||
             question.Options.Select(option => Normalize(option.Text)).Distinct(StringComparer.OrdinalIgnoreCase).Count() != optionCount)
-            throw new ArgumentException("Options must be unique with exactly one correct answer.", nameof(question));
+            throw new ArgumentException("Options must be unique with exactly one correct answer.", nameof(question.Options));
 
         var fragment = source.Fragments.SingleOrDefault(item => item.Id == question.FragmentId)
             ?? throw new ArgumentException("Unknown source fragment.");
         if (question.Mechanic == Mechanic.TrueFalse)
         {
             if (question.Options[0].Text != "True" || question.Options[1].Text != "False")
-                throw new ArgumentException("Expected True and False options.");
+                throw new ArgumentException("Expected True and False options.", nameof(question.Options));
         }
         else
         {
