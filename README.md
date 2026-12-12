@@ -12,6 +12,23 @@ docker compose up --build
 
 Команды для локальной разработки приведены в [BACKEND.md](backend/BACKEND.md) и [FRONTEND.md](frontend/FRONTEND.md).
 
+## Демонстрационная тема
+
+После редакторской проверки темы «The Game Awards 2026» выполните из каталога `backend/` команду экспорта. Она использует строку подключения `ConnectionStrings:Postgres` из настроек API и записывает `backend/seed/demo-topic.json`.
+
+```powershell
+dotnet run --project src/QuizFactory.Api -- export-demo
+```
+
+Файл копируется в сборку API и образ Docker. После запуска API добавляет демотему, если её ещё нет в базе. Локально API можно запустить из Visual Studio или через `dotnet run`, а интерфейс из каталога `frontend/` через `npm run dev`.
+
+Для проверки на пустой **локальной** базе остановите API и выполните из каталога `backend/`. Первая команда удаляет всю настроенную базу.
+
+```powershell
+dotnet ef database drop -f -p src/QuizFactory.Persistence -s src/QuizFactory.Api
+dotnet run --project src/QuizFactory.Api
+```
+
 ## Генерация викторин
 
 В редакторе откройте тему, чтобы получить снимок источника. Для генерации по умолчанию нужны 8000 символов очищенного текста и четыре пригодных изображения. Без модели приложение запускается, просмотр источников доступен.

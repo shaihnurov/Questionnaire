@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using QuizFactory.Application.Common.Interfaces;
 using QuizFactory.Application.Common.Interfaces.Repositories;
 using QuizFactory.Persistence.Context;
+using QuizFactory.Persistence.Demo;
 using QuizFactory.Persistence.Repositories;
 
 namespace QuizFactory.Persistence;
@@ -23,6 +24,7 @@ public static class DependencyInjection
         services.AddScoped<IQuizRepository, QuizRepository>();
         services.AddScoped<IGenerationJobRepository, GenerationJobRepository>();
         services.AddScoped<IAttemptRepository, AttemptRepository>();
+        services.AddScoped<DemoSeedStore>();
         services.AddScoped<IPlayerAdaptationRepository, PlayerAdaptationRepository>();
         services.AddScoped<IUnitOfWork>(provider => provider.GetRequiredService<QuizFactoryDbContext>());
         services.AddHealthChecks().AddDbContextCheck<QuizFactoryDbContext>("postgres");

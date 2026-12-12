@@ -49,6 +49,13 @@ public sealed class SourceSnapshot
     private SourceSnapshot() { }
 
     /// <summary>
+    /// Восстанавливает сохранённый снимок материалов
+    /// </summary>
+    public SourceSnapshot(Guid id, Guid topicId, Uri url, DateTimeOffset retrievedAt, ImmutableArray<SourceFragment> fragments,
+        ImmutableArray<SourceImage> images) =>
+        (Id, TopicId, Url, RetrievedAt, Fragments, Images) = (id, topicId, url, retrievedAt, fragments, images);
+
+    /// <summary>
     /// Проверяет и копирует исходные материалы
     /// </summary>
     internal SourceSnapshot(Guid topicId, Uri url, DateTimeOffset retrievedAt, IEnumerable<SourceFragment> fragments, IEnumerable<SourceImage> images)

@@ -12,4 +12,9 @@
     <ProjectReference Include="..\QuizFactory.Infrastructure\QuizFactory.Infrastructure.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Content Include="../../seed/demo-topic.json" Condition="Exists('../../seed/demo-topic.json')" Link="seed/demo-topic.json"
+             CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>

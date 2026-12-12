@@ -17,9 +17,10 @@
 - Topic source is an interface. If the network is unavailable, show the error with Retry; the demo topic stays usable.
  
 ## Demo mode
-- On first start an empty database is seeded from a committed JSON file: one topic with source materials,
-  images with attribution, and 5 quizzes that are ready for publication. Labeled "Demo". Seeding is idempotent.
-- The seed is exported from a real generation run and reviewed by the user. Never hand-invent facts or quotes.
+- После миграций API загружает `seed/demo-topic.json` из каталога приложения, если тема ещё отсутствует в базе. При отсутствии файла API продолжает запуск. Тема получает метку «Demo».
+- В файле хранятся тема «The Game Awards 2026», использованный при генерации снимок Wikipedia и пять проверенных редактором викторин. Сохраняются идентификаторы, статусы, доступность вопросов, варианты ответа, доказательства и атрибуция исходных материалов.
+- Данные берутся из реального прогона генерации после редакторской проверки. Экспорт требует, чтобы в базе был один полный набор из пяти типов викторин для этой темы, связанный с одним снимком. При нескольких полных наборах экспорт останавливается.
+- Для загрузки LLM не требуется. Повторный запуск сохраняет текущие данные и правки редактора.
 - Without a model: playing, editing, source review and adaptation all work; "Generate" is disabled
   and explains which settings to fill in.
 - With `Llm__BaseUrl` and `Llm__Model` set (plus `Llm__ApiKey` for cloud), the full pipeline is available.

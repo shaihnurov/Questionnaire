@@ -3,9 +3,11 @@ using QuizFactory.Application;
 using QuizFactory.Domain;
 using QuizFactory.Infrastructure.Extensions;
 using QuizFactory.Persistence;
+using QuizFactory.Persistence.Demo;
 using Serilog;
 
-var builder = WebApplication.CreateBuilder(args);
+var exportDemo = args is ["export-demo"];
+var builder = WebApplication.CreateBuilder(exportDemo ? [] : args);
 
 builder.Services.AddSerilog((services, logger) => logger.ReadFrom.Configuration(builder.Configuration).ReadFrom.Services(services).Enrich.FromLogContext().WriteTo.Console());
 
@@ -13,15 +15,25 @@ builder.Services.AddDomain().AddApplication().AddPersistence(builder.Configurati
 
 var app = builder.Build();
 
+if (exportDemo)
+{
+    await using (app)
+        await DemoSeedCommand.RunAsync(app);
+    return;
+}
+
 if (!string.IsNullOrWhiteSpace(app.Configuration.GetConnectionString("Postgres")))
 {
     try
     {
         await app.Services.MigrateDatabaseAsync(app.Lifetime.ApplicationStopping);
+        var path = Path.Combine(AppContext.BaseDirectory, DemoSeedStore.RelativePath);
+        await using var scope = app.Services.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<DemoSeedStore>().ImportAsync(path, app.Lifetime.ApplicationStopping);
     }
     catch (Exception exception)
     {
-        app.Logger.LogCritical(exception, "Failed to apply PostgreSQL migrations");
+        app.Logger.LogCritical(exception, "Failed to initialize PostgreSQL");
         throw;
     }
 }

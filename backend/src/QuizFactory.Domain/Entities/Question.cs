@@ -33,6 +33,12 @@ public sealed class Question
     private Question() { }
 
     /// <summary>
+    /// Восстанавливает сохранённый вопрос и его доступность
+    /// </summary>
+    public Question(Guid id, int position, QuestionContent content, bool isEnabled) =>
+        (Id, Position, Content, IsEnabled) = (id, position, content, isEnabled);
+
+    /// <summary>
     /// Создаёт вопрос с заданной позицией
     /// </summary>
     internal Question(int position, QuestionContent content) => (Position, Content) = (position, content);

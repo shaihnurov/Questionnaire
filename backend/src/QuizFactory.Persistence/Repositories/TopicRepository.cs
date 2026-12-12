@@ -12,9 +12,9 @@ namespace QuizFactory.Persistence.Repositories;
 internal sealed class TopicRepository(QuizFactoryDbContext db) : ITopicRepository
 {
     /// <summary>
-    /// Ключ транзакционной блокировки публикации рейтинга
+    /// Ключ транзакционной блокировки вставки тем из рейтинга и демофайла
     /// </summary>
-    private const long RankingLock = 0x51555A46544F5049L;
+    internal const long TopicWriteLock = 0x51555A46544F5049L;
 
     /// <inheritdoc/>
     public Task<Topic?> GetAsync(Guid id, CancellationToken cancellationToken) =>
@@ -44,7 +44,7 @@ internal sealed class TopicRepository(QuizFactoryDbContext db) : ITopicRepositor
         for (var attempt = 0; ; attempt++)
         {
             await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
-            await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock({RankingLock})", cancellationToken);
+            await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock({TopicWriteLock})", cancellationToken);
 
             var topics = await db.Set<Topic>().Where(item => item.IsTrending || (item.WikipediaPageId.HasValue && pageIds.Contains(item.WikipediaPageId.Value)))
                 .ToListAsync(cancellationToken);

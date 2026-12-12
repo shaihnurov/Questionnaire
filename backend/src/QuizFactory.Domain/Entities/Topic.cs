@@ -81,6 +81,24 @@ public sealed class Topic : AggregateRoot
     private Topic() => Title = null!;
 
     /// <summary>
+    /// Восстанавливает сохранённую тему как демонстрационную
+    /// </summary>
+    public Topic(SourceSnapshot snapshot, string title, int rank, long version, long? wikipediaPageId, Uri? sourceUrl, string? summary,
+        DateOnly? rankingDay, bool isTrending, ImmutableArray<DailyViews> viewHistory) : base(snapshot.TopicId, version)
+    {
+        Title = title;
+        Rank = rank;
+        WikipediaPageId = wikipediaPageId;
+        SourceUrl = sourceUrl;
+        Summary = summary;
+        RankingDay = rankingDay;
+        IsTrending = isTrending;
+        ViewHistory = viewHistory;
+        IsDemo = true;
+        _snapshots.Add(snapshot);
+    }
+
+    /// <summary>
     /// Записывает наблюдение и обновляет рейтинг
     /// </summary>
     public void RecordViews(DateOnly day, int rank, long views)

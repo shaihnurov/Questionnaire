@@ -16,6 +16,16 @@ public abstract class AggregateRoot
     public long Version { get; private set; }
 
     /// <summary>
+    /// Создаёт агрегат с новым идентификатором
+    /// </summary>
+    protected AggregateRoot() { }
+
+    /// <summary>
+    /// Восстанавливает идентификатор и версию сохранённого агрегата
+    /// </summary>
+    protected AggregateRoot(Guid id, long version) => (Id, Version) = (id, version);
+
+    /// <summary>
     /// Отмечает изменение агрегата или его дочерней сущности
     /// </summary>
     protected void Touch() => Version++;

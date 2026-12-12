@@ -64,6 +64,18 @@ public sealed class Quiz : AggregateRoot
     private Quiz() { }
 
     /// <summary>
+    /// Восстанавливает сохранённый пул и редакторский статус
+    /// </summary>
+    public Quiz(Guid id, SourceSnapshot source, QuizKind kind, QuizStatus status, long version, IEnumerable<Question> questions) : base(id, version)
+    {
+        TopicId = source.TopicId;
+        SourceSnapshotId = source.Id;
+        Kind = kind;
+        Status = status;
+        _questions.AddRange(questions);
+    }
+
+    /// <summary>
     /// Создаёт черновик с проверенным пулом
     /// </summary>
     public Quiz(SourceSnapshot source, QuizKind kind, IEnumerable<QuestionContent> questions, Guid? generationJobId = null)
