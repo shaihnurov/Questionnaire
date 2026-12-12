@@ -116,11 +116,23 @@ public sealed class GenerationTests(PostgresFixture fixture) : IClassFixture<Pos
 
         Assert.Equal(5, job.CompletedQuizzes);
         Assert.Equal(5 + Math.Min(limit, 2), model.Requests.Count);
+        var allTexts = Enum.GetValues<QuizKind>().SelectMany(kind => Enumerable.Range(1, 6).Select(slot => $"{kind} question {slot}"));
         if (limit > 0)
+        {
             Assert.Equal([1, 2], RequestedSlots(model.Requests[5]));
+            var accepted = PromptField(model.Requests[5], "ACCEPTED_QUESTIONS").Deserialize<string[]>()!;
+            Assert.Equal(allTexts.Except(["QuickFacts question 1", "QuickFacts question 2"]).Order(), accepted.Order());
+        }
         if (limit >= 2)
         {
-            Assert.Equal([2], RequestedSlots(model.Requests[6]));
+            var correction = model.Requests[6];
+            Assert.Equal([2], RequestedSlots(correction));
+            var accepted = PromptField(correction, "ACCEPTED_QUESTIONS").Deserialize<string[]>()!;
+            Assert.Equal(allTexts.Except(["QuickFacts question 2"]).Order(), accepted.Order());
+            var rejection = Assert.Single(PromptField(correction, "REJECTION_REASONS").EnumerateArray());
+            Assert.Equal(2, rejection.GetProperty("slot").GetInt32());
+            Assert.Equal("Duplicate of slot 1: \"QuickFacts question 1\". Write a question about a different fact from a different part of the material.",
+                rejection.GetProperty("reason").GetString());
             Assert.Equal("Completed", job.State);
             Assert.Null(job.Error);
             Assert.Equal(5, job.Quizzes.Length);
@@ -137,20 +149,23 @@ public sealed class GenerationTests(PostgresFixture fixture) : IClassFixture<Pos
         }
         else
         {
-            Assert.DoesNotContain("question 1", job.Error);
-            Assert.DoesNotContain("Incorrect mechanic or difficulty", job.Error);
-            Assert.Contains("Quick Facts, question 2: The evidence quote", job.Error);
+            Assert.Equal("Quick Facts, question 2: duplicate of question 1.", job.Error);
         }
     }
 
     /// <summary>
     /// Читает номера позиций из запроса к модели
     /// </summary>
-    private static int[] RequestedSlots(QuestionRequest request)
+    private static int[] RequestedSlots(QuestionRequest request) => PromptField(request, "SLOTS").EnumerateArray().Select(item => item.GetProperty("slot").GetInt32()).ToArray();
+
+    /// <summary>
+    /// Читает поле JSON из запроса к модели
+    /// </summary>
+    private static JsonElement PromptField(QuestionRequest request, string name)
     {
-        var line = request.UserPrompt.Split('\n').Single(value => value.StartsWith("SLOTS: ", StringComparison.Ordinal));
-        using var slots = JsonDocument.Parse(line["SLOTS: ".Length..]);
-        return slots.RootElement.EnumerateArray().Select(item => item.GetProperty("slot").GetInt32()).ToArray();
+        var prefix = name + ": ";
+        var line = request.UserPrompt.Split('\n').Single(value => value.StartsWith(prefix, StringComparison.Ordinal));
+        return JsonSerializer.Deserialize<JsonElement>(line[prefix.Length..]);
     }
 
     /// <summary>

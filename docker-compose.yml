@@ -29,6 +29,7 @@ services:
       Llm__ConnectTimeoutSeconds: "${Llm__ConnectTimeoutSeconds:-10}"
       Llm__TimeoutSeconds: "${Llm__TimeoutSeconds:-180}"
       Llm__MaxTokens: "${Llm__MaxTokens:-4096}"
+      Llm__Temperature: "${Llm__Temperature:-0.7}"
       Wikipedia__UserAgent: ${Wikipedia__UserAgent:-}
       PGPASSWORD: ${POSTGRES_PASSWORD:?Задайте POSTGRES_PASSWORD в .env или окружении}
     depends_on:

@@ -31,10 +31,10 @@ public sealed class GenerationPipeline(ITopicRepository topics, IQuizRepository 
         await unit.SaveChangesAsync(token);
 
         var responses = new Dictionary<QuizKind, ModelResponse>();
-        var accepted = new HashSet<string>(StringComparer.Ordinal);
+        var accepted = new Dictionary<string, (QuizKind Kind, int Slot)>(StringComparer.Ordinal);
         foreach (var context in contexts)
         {
-            responses[context.Kind] = await RequestAsync(topic.Title, context, [], accepted, token);
+            responses[context.Kind] = await RequestAsync(topic.Title, context, [], accepted.Keys, token);
             job.RecordQuiz();
             await unit.SaveChangesAsync(token);
         }
@@ -51,7 +51,7 @@ public sealed class GenerationPipeline(ITopicRepository topics, IQuizRepository 
             foreach (var context in rejected)
             {
                 var draft = drafts[context.Kind];
-                var correction = await RequestAsync(topic.Title, context, draft.Errors, accepted, token);
+                var correction = await RequestAsync(topic.Title, context, draft.Errors, accepted.Keys, token);
                 draft.Accept(correction, source, accepted);
             }
         }
@@ -59,9 +59,9 @@ public sealed class GenerationPipeline(ITopicRepository topics, IQuizRepository 
         var reasons = new List<string>();
         foreach (var context in rejected)
         {
-            var name = System.Text.RegularExpressions.Regex.Replace(context.Kind.ToString(), "(?<!^)[A-Z]", " $0");
+            var name = QuizContext.GetName(context.Kind);
             foreach (var error in drafts[context.Kind].Errors)
-                reasons.Add($"{name}, question {error.Key}: {error.Value}");
+                reasons.Add($"{name}, question {error.Key}: {error.Value.Message}");
         }
         if (reasons.Count > 0)
             throw new GenerationException(string.Join(" ", reasons));
@@ -79,7 +79,8 @@ public sealed class GenerationPipeline(ITopicRepository topics, IQuizRepository 
     /// <summary>
     /// Проверяет завершение до разбора и до увеличения прогресса
     /// </summary>
-    private async Task<ModelResponse> RequestAsync(string title, QuizContext context, Dictionary<int, string> errors, HashSet<string> accepted, CancellationToken token)
+    private async Task<ModelResponse> RequestAsync(string title, QuizContext context, Dictionary<int, QuestionRejection> errors, IEnumerable<string> accepted,
+        CancellationToken token)
     {
         var request = QuestionPrompt.Build(title, options.Language, context, errors, accepted);
         var response = await generator.GenerateAsync(request, token);

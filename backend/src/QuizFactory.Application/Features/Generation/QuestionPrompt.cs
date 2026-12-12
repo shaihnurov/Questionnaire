@@ -17,7 +17,7 @@ public static class QuestionPrompt
     /// <summary>
     /// Готовит запрос только для назначенных позиций
     /// </summary>
-    public static QuestionRequest Build(string title, string language, QuizContext context, Dictionary<int, string> errors, HashSet<string> accepted)
+    public static QuestionRequest Build(string title, string language, QuizContext context, Dictionary<int, QuestionRejection> errors, IEnumerable<string> accepted)
     {
         var objective = context.Kind switch
         {
@@ -28,7 +28,7 @@ public static class QuestionPrompt
             _ => "Combine different question mechanics and difficulty levels."
         };
         var slots = context.Slots.Where(item => errors.Count == 0 || errors.ContainsKey(item.Slot));
-        var reasons = errors.Select(pair => new { slot = pair.Key, reason = pair.Value });
+        var reasons = errors.Select(pair => new { slot = pair.Key, reason = pair.Value.ModelReason ?? pair.Value.Message });
         var source = new
         {
             title,

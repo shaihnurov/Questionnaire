@@ -16,6 +16,11 @@ public sealed record QuizContext(QuizKind Kind, SourceFragment[] Fragments, Imag
     private static readonly Regex Words = new(@"[\p{L}\p{Nd}]+", RegexOptions.CultureInvariant);
 
     /// <summary>
+    /// Название викторины для сообщений об ошибках
+    /// </summary>
+    public static string GetName(QuizKind kind) => Regex.Replace(kind.ToString(), "(?<!^)[A-Z]", " $0");
+
+    /// <summary>
     /// Выбирает материалы в пределах бюджета запроса
     /// </summary>
     public static QuizContext Create(SourceSnapshot source, QuizKind kind, int budget, Random random)

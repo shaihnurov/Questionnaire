@@ -36,14 +36,21 @@ public sealed class ValidationTests
         var context = QuizContext.Create(source, kind, 8000, random);
         var generator = new StubGenerator { Defect = defect };
         var draft = new QuizDraft(context);
-        HashSet<string> accepted = defect == "repeated" ? ["QuickFacts question 1"] : [];
+        Dictionary<string, (QuizKind Kind, int Slot)> accepted = [];
+        if (defect == "repeated")
+            accepted.Add("QuickFacts question 1", (QuizKind.QuickFacts, 1));
         async Task GenerateAsync()
         {
-            var prompt = QuestionPrompt.Build(topic.Title, "English", context, draft.Errors, accepted);
+            var prompt = QuestionPrompt.Build(topic.Title, "English", context, draft.Errors, accepted.Keys);
             draft.Accept(await generator.GenerateAsync(prompt, default), source, accepted);
         }
         await GenerateAsync();
         Assert.Equal(defect is "json" or "slot" ? 6 : 1, draft.Errors.Count);
+        if (defect == "repeated")
+        {
+            Assert.Equal("duplicate of question 1 in Quick Facts.", draft.Errors[1].Message);
+            Assert.Contains("slot 1 in Quick Facts", draft.Errors[1].ModelReason);
+        }
         generator.Defect = null;
         await GenerateAsync();
         Assert.Empty(draft.Errors);

@@ -61,7 +61,7 @@ internal sealed class StubGenerator : IQuestionGenerator
                         questions[1]!["difficulty"] = 3;
                     }
                     else if (questions.Count == 2)
-                        questions[1]!["evidenceQuote"] = "Still incorrect";
+                        questions[1]!["text"] = first["text"]!.DeepClone();
                     break;
                 case "duplicate": first["options"]![1]!["text"] = " alpha "; break;
                 case "mechanic": first["mechanic"] = "ImageReveal"; break;

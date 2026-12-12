@@ -67,6 +67,7 @@ public sealed class OpenAiCompatibleQuestionGenerator(HttpClient client, LlmOpti
             ["model"] = options.Model,
             ["messages"] = new[] { new { role = "system", content = request.SystemPrompt }, new { role = "user", content = request.UserPrompt } },
             ["max_tokens"] = options.MaxTokens,
+            ["temperature"] = options.Temperature,
             ["stream"] = false
         };
         if (schema)

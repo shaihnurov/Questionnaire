@@ -29,6 +29,7 @@ public sealed class ModelClientTests
             Assert.Equal("Bearer test-key", request.Headers.Authorization!.ToString());
             var body = await request.Content!.ReadFromJsonAsync<JsonElement>(token);
             Assert.Equal(321, body.GetProperty("max_tokens").GetInt32());
+            Assert.Equal(0.35, body.GetProperty("temperature").GetDouble());
             Assert.Equal(calls == 1 || schema, body.TryGetProperty("response_format", out _));
             if (calls == 1)
             {
@@ -38,12 +39,28 @@ public sealed class ModelClientTests
             }
             return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("""{"choices":[{"finish_reason":"stop","message":{"content":"{}"}}]}""") };
         }));
-        var options = new LlmOptions { BaseUrl = "https://example.test/v1/", Model = "sample", ApiKey = "test-key", MaxTokens = 321 };
+        var options = new LlmOptions { BaseUrl = "https://example.test/v1/", Model = "sample", ApiKey = "test-key", MaxTokens = 321, Temperature = 0.35 };
         var generator = new OpenAiCompatibleQuestionGenerator(client, options);
         var result = await generator.GenerateAsync(new QuestionRequest("system", "user", "{}"), default);
         Assert.Equal(2, calls);
         Assert.Equal(schema, result.UsedSchema);
         Assert.Equal("{}", result.Content);
+    }
+
+    /// <summary>
+    /// Передаёт температуру по умолчанию без явной настройки
+    /// </summary>
+    [Fact]
+    public async Task SendsDefaultTemperature()
+    {
+        using var client = new HttpClient(new Transport(async (request, token) =>
+        {
+            var body = await request.Content!.ReadFromJsonAsync<JsonElement>(token);
+            Assert.Equal(0.7, body.GetProperty("temperature").GetDouble());
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("""{"choices":[{"finish_reason":"stop","message":{"content":"{}"}}]}""") };
+        }));
+        var generator = new OpenAiCompatibleQuestionGenerator(client, new LlmOptions { BaseUrl = "https://example.test", Model = "sample" });
+        await generator.GenerateAsync(new QuestionRequest("system", "user", "{}"), default);
     }
 
     /// <summary>

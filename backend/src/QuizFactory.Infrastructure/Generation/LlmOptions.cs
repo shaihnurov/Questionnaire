@@ -38,6 +38,11 @@ public sealed class LlmOptions
     public int MaxTokens { get; init; } = 4096;
 
     /// <summary>
+    /// Температура генерации для каждого запроса к модели
+    /// </summary>
+    public double Temperature { get; init; } = 0.7;
+
+    /// <summary>
     /// Проверяет конфигурацию без сетевых обращений
     /// </summary>
     public GenerationStatusDto Status => Uri.TryCreate(BaseUrl, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https" &&

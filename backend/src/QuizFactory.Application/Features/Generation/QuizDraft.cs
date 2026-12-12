@@ -20,12 +20,12 @@ public sealed class QuizDraft(QuizContext context)
     /// <summary>
     /// Причины повторной генерации по позициям
     /// </summary>
-    public Dictionary<int, string> Errors { get; } = [];
+    public Dictionary<int, QuestionRejection> Errors { get; } = [];
 
     /// <summary>
     /// Разбирает ответ и сохраняет только прошедшие проверку позиции
     /// </summary>
-    public void Accept(ModelResponse response, SourceSnapshot source, HashSet<string> accepted)
+    public void Accept(ModelResponse response, SourceSnapshot source, Dictionary<string, (QuizKind Kind, int Slot)> accepted)
     {
         var requested = context.Slots.Where(item => !questions.ContainsKey(item.Slot)).ToArray();
         Errors.Clear();
@@ -42,27 +42,33 @@ public sealed class QuizDraft(QuizContext context)
                 var matches = items.Where(item => item.GetProperty("slot").GetInt32() == slot.Slot).ToArray();
                 if (matches.Length != 1)
                 {
-                    Errors[slot.Slot] = "Missing or repeated slot.";
+                    Errors[slot.Slot] = new("Missing or repeated slot.");
                     continue;
                 }
                 try
                 {
                     var question = Read(matches[0], slot);
                     Quiz.ValidateQuestion(source, question);
-                    if (!accepted.Add(question.Text))
-                        throw new GenerationException("Duplicate question text.");
+                    if (accepted.TryGetValue(question.Text, out var original))
+                    {
+                        var quiz = original.Kind == context.Kind ? "" : $" in {QuizContext.GetName(original.Kind)}";
+                        Errors[slot.Slot] = new($"duplicate of question {original.Slot}{quiz}.",
+                            $"Duplicate of slot {original.Slot}{quiz}: \"{question.Text}\". Write a question about a different fact from a different part of the material.");
+                        continue;
+                    }
+                    accepted.Add(question.Text, (context.Kind, slot.Slot));
                     questions.Add(slot.Slot, question);
                 }
                 catch (Exception ex) when (IsInputError(ex))
                 {
-                    Errors[slot.Slot] = ex is GenerationException or ArgumentException ? ex.Message : "Invalid question fields.";
+                    Errors[slot.Slot] = new(ex is GenerationException or ArgumentException ? ex.Message : "Invalid question fields.");
                 }
             }
         }
         catch (Exception ex) when (IsInputError(ex))
         {
             foreach (var slot in requested)
-                Errors[slot.Slot] = ex is GenerationException ? ex.Message : "Invalid JSON or response structure.";
+                Errors[slot.Slot] = new(ex is GenerationException ? ex.Message : "Invalid JSON or response structure.");
         }
     }
 
