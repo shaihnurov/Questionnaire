@@ -67,8 +67,8 @@ public static class QuestionPrompt
         6. Generate exactly one question for every requested slot.
         7. Preserve the slot number, mechanic and difficulty assigned by the server.
         8. Do not repeat a question from ACCEPTED_QUESTIONS or another requested slot.
-        9. Never include the correct answer text in a MultipleChoice
-           or ImageReveal question.
+        9. If the correct answer is longer than 5 characters, do not include
+           its text in a MultipleChoice or ImageReveal question, regardless of case.
         10. Do not output reasoning, analysis or commentary.
 
         MultipleChoice:

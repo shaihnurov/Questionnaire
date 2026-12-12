@@ -184,8 +184,12 @@ public sealed class Quiz : AggregateRoot
             if (question.Options[0].Text != "True" || question.Options[1].Text != "False")
                 throw new ArgumentException("Expected True and False options.");
         }
-        else if (question.Text.Contains(question.Options.Single(item => item.IsCorrect).Text.Trim(), StringComparison.OrdinalIgnoreCase))
-            throw new ArgumentException("The question contains the correct answer.");
+        else
+        {
+            var answer = question.Options.Single(item => item.IsCorrect).Text.Trim();
+            if (answer.Length > 5 && question.Text.Contains(answer, StringComparison.OrdinalIgnoreCase))
+                throw new ArgumentException("The question contains the correct answer.");
+        }
 
         if (question.Mechanic == Mechanic.ImageReveal)
         {

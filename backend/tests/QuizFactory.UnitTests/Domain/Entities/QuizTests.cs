@@ -45,7 +45,6 @@ public sealed class QuizTests
     /// Проверяет, что невалидный вопрос не меняет квиз
     /// </summary>
     [Theory]
-    [InlineData("leak")]
     [InlineData("evidence")]
     [InlineData("duplicate")]
     [InlineData("answers")]
@@ -60,7 +59,6 @@ public sealed class QuizTests
         var original = question.Content;
         var invalid = defect switch
         {
-            "leak" => original with { Text = "a" },
             "evidence" => original with { EvidenceQuote = "выдуманная цитата" },
             "duplicate" => original with { Options = original.Options.SetItem(1, new AnswerOption(" a ", false)) },
             "answers" => original with { Options = original.Options.SetItem(1, new AnswerOption("B", true)) },
@@ -73,6 +71,24 @@ public sealed class QuizTests
         Assert.Throws<ArgumentException>(() => quiz.EditQuestion(question.Id, source, invalid));
         Assert.Same(original, question.Content);
         Assert.Equal(0, quiz.Version);
+    }
+
+    /// <summary>
+    /// Проверяет границу длины правильного ответа без учёта регистра
+    /// </summary>
+    [Theory]
+    [InlineData(QuizKind.QuickFacts)]
+    [InlineData(QuizKind.PictureGuess)]
+    public void RejectsOnlyAnswersLongerThanFiveCharactersInQuestionText(QuizKind kind)
+    {
+        var (_, source) = DomainFixture.CreateTopic();
+        var original = DomainFixture.Pool(source, kind)[0];
+        var question = original with { Text = "Is it PLANET Earth?" };
+        Quiz.ValidateQuestion(source, question);
+        Quiz.ValidateQuestion(source, question with { Options = original.Options.SetItem(0, new AnswerOption(" Earth ", true)) });
+        var invalid = question with { Options = original.Options.SetItem(0, new AnswerOption("Planet", true)) };
+        var error = Assert.Throws<ArgumentException>(() => Quiz.ValidateQuestion(source, invalid));
+        Assert.Contains("contains the correct answer", error.Message);
     }
 
     /// <summary>

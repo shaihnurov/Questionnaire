@@ -55,7 +55,10 @@ internal sealed class StubGenerator : IQuestionGenerator
                 case "quote": first["evidenceQuote"] = "Altered"; break;
                 case "duplicate": first["options"]![1]!["text"] = " alpha "; break;
                 case "mechanic": first["mechanic"] = "ImageReveal"; break;
-                case "leak": first["text"] = "Is it ALPHA?"; break;
+                case "leak":
+                    first["options"]![0]!["text"] = "Planet";
+                    first["text"] = "Is it a PLANET?";
+                    break;
                 case "correct": first["options"]![1]!["isCorrect"] = true; break;
                 case "field": first["extra"] = true; break;
                 case "slot": first["slot"] = 99; break;
