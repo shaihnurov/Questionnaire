@@ -24,7 +24,7 @@ internal sealed class PlayerAdaptationConfiguration : IEntityTypeConfiguration<P
             events.Property(item => item.OldValue).HasPrecision(3, 1);
             events.Property(item => item.NewValue).HasPrecision(3, 1);
             events.HasOne<Attempt>().WithMany().HasForeignKey(item => item.AttemptId).OnDelete(DeleteBehavior.Restrict);
-            events.HasIndex("StateId", nameof(AdaptationEvent.AttemptId));
+            events.HasIndex(item => item.AttemptId).IsUnique();
         });
         entity.Navigation(item => item.Events).HasField("_events").UsePropertyAccessMode(PropertyAccessMode.Field);
     }

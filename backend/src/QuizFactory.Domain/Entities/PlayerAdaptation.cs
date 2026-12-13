@@ -1,4 +1,5 @@
 using QuizFactory.Domain.Enums;
+using QuizFactory.Domain.Services;
 
 namespace QuizFactory.Domain.Entities;
 
@@ -15,7 +16,7 @@ public sealed class PlayerAdaptation : AggregateRoot
     /// <summary>
     /// Стартовая сложность для новой попытки
     /// </summary>
-    public int StartingDifficulty { get; private set; } = 2;
+    public int StartingDifficulty { get; private set; } = DifficultyRules.Initial;
 
     /// <summary>
     /// История адаптации игрока
@@ -40,23 +41,35 @@ public sealed class PlayerAdaptation : AggregateRoot
     /// <summary>
     /// Применяет пороги сложности по результату завершённой попытки
     /// </summary>
-    public void ApplyAttempt(Attempt attempt, DateTimeOffset occurredAt)
+    public void ApplyAttempt(Attempt attempt, QuizKind quizKind, string topicTitle, DateTimeOffset occurredAt)
     {
         ArgumentNullException.ThrowIfNull(attempt);
         if (attempt.PlayerId != Id)
             throw new ArgumentException("The attempt belongs to another player.", nameof(attempt));
 
-        var fraction = (decimal)attempt.Score / attempt.GetMaximumScore();
-
-        if (fraction is > 0.4m and < 0.8m || _events.Any(item => item.AttemptId == attempt.Id))
+        if (attempt.AdaptationProcessed || _events.Any(item => item.AttemptId == attempt.Id))
             return;
 
-        var highScore = fraction >= 0.8m;
-        var next = Math.Clamp(StartingDifficulty + (highScore ? 1 : -1), 1, 3);
-        _events.Add(new AdaptationEvent(highScore ? AdaptationSignal.HighScore : AdaptationSignal.LowScore, attempt.Id, StartingDifficulty, 
-            next, highScore ? "Attempt score at or above 80%." : "Attempt score at or below 40%.", occurredAt));
+        var scorePercent = 100m * attempt.Score / attempt.GetMaximumScore();
+        var (signal, step) = scorePercent switch
+        {
+            >= DifficultyRules.UpPercent => (AdaptationSignal.HighScore, DifficultyRules.Step),
+            <= DifficultyRules.DownPercent => (AdaptationSignal.LowScore, -DifficultyRules.Step),
+            _ => (AdaptationSignal.NeutralScore, 0)
+        };
+        var next = Math.Clamp(StartingDifficulty + step, DifficultyRules.Min, DifficultyRules.Max);
+        var reason = FormattableString.Invariant($"you scored {scorePercent:0.##}%");
+        reason += (signal, next == StartingDifficulty) switch
+        {
+            (AdaptationSignal.NeutralScore, _) => ", within the range where difficulty stays the same",
+            (AdaptationSignal.HighScore, true) => " and your starting difficulty is already at the maximum",
+            (AdaptationSignal.LowScore, true) => " and your starting difficulty is already at the minimum",
+            _ => ""
+        };
 
+        _events.Add(new AdaptationEvent(signal, attempt.Id, quizKind, topicTitle, scorePercent, StartingDifficulty, next, reason, occurredAt));
         StartingDifficulty = next;
+        attempt.MarkAdaptationProcessed();
         Touch();
     }
 
@@ -65,10 +78,10 @@ public sealed class PlayerAdaptation : AggregateRoot
     /// </summary>
     public void Reset()
     {
-        if (StartingDifficulty == 2 && _events.Count == 0)
+        if (StartingDifficulty == DifficultyRules.Initial && _events.Count == 0)
             return;
 
-        StartingDifficulty = 2;
+        StartingDifficulty = DifficultyRules.Initial;
         _events.Clear();
         Touch();
     }

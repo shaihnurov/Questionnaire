@@ -1,4 +1,5 @@
 import { Navigate, Route, Routes } from 'react-router'
+import { AdaptationPage } from '../pages/AdaptationPage'
 import { PlaceholderPage } from '../pages/PlaceholderPage'
 import { PlayAttemptPage } from '../pages/PlayAttemptPage'
 import { PlayCatalogPage } from '../pages/PlayCatalogPage'
@@ -20,10 +21,7 @@ export function AppRoutes() {
           <Route path="topics" element={<TopicsPage />} />
           <Route path="topics/:id" element={<TopicDetailsPage />} />
           <Route path="quizzes/:id" element={<QuizEditorPage />} />
-          <Route
-            path="adaptation"
-            element={<PlaceholderPage title="Adaptation" />}
-          />
+          <Route path="adaptation" element={<AdaptationPage />} />
         </Route>
         <Route path="play" element={<PlayLayout />}>
           <Route index element={<PlayCatalogPage />} />

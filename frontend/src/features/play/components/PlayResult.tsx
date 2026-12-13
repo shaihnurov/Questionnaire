@@ -66,6 +66,25 @@ export function PlayResult({ id }: { id: string }) {
           </RouterLink>
         </Card.Footer>
       </Card>
+      {result.adaptation && (
+        <Card>
+          <Card.Header>
+            <h2 className="text-xl font-semibold">Adaptation</h2>
+          </Card.Header>
+          <Card.Content className="wrap-anywhere">
+            Starting difficulty {result.adaptation.oldValue} &rarr;{' '}
+            {result.adaptation.newValue} because {result.adaptation.reason}.
+          </Card.Content>
+          <Card.Footer>
+            <RouterLink
+              className="rounded-sm text-accent underline focus-visible:outline-2 focus-visible:outline-accent"
+              to="/editor/adaptation"
+            >
+              View adaptation
+            </RouterLink>
+          </Card.Footer>
+        </Card>
+      )}
       <h2 className="text-xl font-semibold">Question review</h2>
       <ol className="grid min-w-0 gap-3">
         {result.questions.map((question) => (

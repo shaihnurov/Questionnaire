@@ -18,6 +18,7 @@ internal sealed class AttemptConfiguration : IEntityTypeConfiguration<Attempt>
         entity.HasOne<Quiz>().WithMany().HasForeignKey(item => item.QuizId).OnDelete(DeleteBehavior.Restrict);
         entity.HasIndex(item => item.PlayerId);
         entity.Ignore(item => item.IsCompleted);
+        entity.Property<bool>("AdaptationProcessed");
         Mapping.JsonArray(entity.Property(item => item.Pool));
         entity.OwnsMany(item => item.Served, served =>
         {

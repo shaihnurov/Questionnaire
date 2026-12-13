@@ -27,6 +27,9 @@ namespace QuizFactory.Persistence.Migrations
                     b.Property<Guid>("Id")
                         .HasColumnType("uuid");
 
+                    b.Property<bool>("AdaptationProcessed")
+                        .HasColumnType("boolean");
+
                     b.Property<Guid>("PlayerId")
                         .HasColumnType("uuid");
 
@@ -308,18 +311,27 @@ namespace QuizFactory.Persistence.Migrations
                                 .HasPrecision(3, 1)
                                 .HasColumnType("numeric(3,1)");
 
+                            b1.Property<int>("QuizKind")
+                                .HasColumnType("integer");
+
                             b1.Property<string>("Reason")
                                 .IsRequired()
                                 .HasColumnType("text");
 
+                            b1.Property<decimal>("ScorePercent")
+                                .HasColumnType("numeric");
+
                             b1.Property<int>("Signal")
                                 .HasColumnType("integer");
 
+                            b1.Property<string>("TopicTitle")
+                                .IsRequired()
+                                .HasColumnType("text");
+
                             b1.HasKey("StateId", "Id");
 
-                            b1.HasIndex("AttemptId");
-
-                            b1.HasIndex("StateId", "AttemptId");
+                            b1.HasIndex("AttemptId")
+                                .IsUnique();
 
                             b1.ToTable("PlayerAdaptationEvents", (string)null);
 

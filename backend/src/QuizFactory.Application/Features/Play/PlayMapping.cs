@@ -1,3 +1,4 @@
+using QuizFactory.Application.Features.Adaptation;
 using QuizFactory.Domain.Entities;
 using QuizFactory.Domain.ValueObjects;
 
@@ -33,7 +34,7 @@ internal static class PlayMapping
     /// <summary>
     /// Возвращает результат и разбор в порядке выдачи вопросов
     /// </summary>
-    public static AttemptResultDto Result(Attempt attempt, Uri sourceUrl)
+    public static AttemptResultDto Result(Attempt attempt, Uri sourceUrl, AttemptAdaptationDto? adaptation)
     {
         var questions = attempt.Served.Select(served =>
         {
@@ -42,7 +43,7 @@ internal static class PlayMapping
             return new AttemptReviewDto(served.QuestionId, served.Position, snapshot.Text, chosen, correct, chosen == correct, served.Points,
                 served.TargetDifficulty, served.ServedDifficulty, snapshot.EvidenceQuote, sourceUrl, Attribution(snapshot.Image));
         }).ToArray();
-        return new AttemptResultDto(attempt.Id, attempt.QuizId, attempt.Score, attempt.GetMaximumScore(), Progress(attempt).BestStreak, questions);
+        return new AttemptResultDto(attempt.Id, attempt.QuizId, attempt.Score, attempt.GetMaximumScore(), Progress(attempt).BestStreak, questions, adaptation);
     }
 
     /// <summary>

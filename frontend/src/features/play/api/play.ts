@@ -1,6 +1,6 @@
 import { apiClient } from '../../../shared/api/client'
 import type { components } from '../../../shared/api/schema'
-import { getPlayerIdentity } from '../../../shared/api/playerIdentity'
+import { playerHeader } from '../../../shared/api/playerIdentity'
 
 type Schemas = components['schemas']
 
@@ -18,14 +18,13 @@ export type AttemptChange =
 export class PlayRequestError extends Error {
   readonly status: number
 
-  constructor(status: number, message: string) {
+  readonly code?: string
+
+  constructor(status: number, message: string, code?: string) {
     super(message)
     this.status = status
+    this.code = code
   }
-}
-
-function playerHeader() {
-  return { 'X-Player-Id': getPlayerIdentity().id }
 }
 
 function unwrap<T>(
@@ -33,11 +32,19 @@ function unwrap<T>(
     data,
     error,
     response,
-  }: { data?: T; error?: { title?: string | null }; response: Response },
+  }: {
+    data?: T
+    error?: { title?: string | null; code?: unknown }
+    response: Response
+  },
   message: string,
 ): T {
   if (data !== undefined) return data
-  throw new PlayRequestError(response.status, error?.title ?? message)
+  throw new PlayRequestError(
+    response.status,
+    error?.title ?? message,
+    typeof error?.code === 'string' ? error.code : undefined,
+  )
 }
 
 export async function listPlayQuizzes(signal: AbortSignal) {

@@ -1,24 +1,26 @@
 import { Card, Chip } from '@heroui/react'
+import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { quizKindTitle } from '../../../shared/quizKind'
 import { usePlayQuizzes } from '../hooks/usePlay'
 import { PlayError, PlayLoading } from './PlayRequestState'
 
-export function PlayQuizCatalog() {
+export function PlayQuizCatalog({
+  startingDifficulty,
+  startingDifficultyNotice,
+}: {
+  startingDifficulty?: ReactNode
+  startingDifficultyNotice?: ReactNode
+} = {}) {
   const quizzes = usePlayQuizzes()
 
   return (
     <section className="grid gap-5">
       <h1 className="text-2xl font-semibold">Play quizzes</h1>
+      {startingDifficulty}
       {quizzes.isPending ? (
         <PlayLoading label="Loading quizzes" />
-      ) : quizzes.isError ? (
-        <PlayError
-          error={quizzes.error}
-          retry={() => void quizzes.refetch()}
-          pending={quizzes.isFetching}
-        />
-      ) : quizzes.data.length === 0 ? (
+      ) : quizzes.isError ? null : quizzes.data.length === 0 ? (
         <Card>
           <Card.Content>No quizzes are ready to play yet.</Card.Content>
         </Card>
@@ -49,6 +51,19 @@ export function PlayQuizCatalog() {
             </li>
           ))}
         </ul>
+      )}
+      {(quizzes.isError || startingDifficultyNotice) && (
+        <div className="fixed right-4 bottom-4 z-20 grid w-96 max-w-[calc(100%-2rem)] gap-2">
+          {startingDifficultyNotice}
+          {quizzes.isError && (
+            <PlayError
+              inline
+              error={quizzes.error}
+              retry={() => void quizzes.refetch()}
+              pending={quizzes.isFetching}
+            />
+          )}
+        </div>
       )}
     </section>
   )

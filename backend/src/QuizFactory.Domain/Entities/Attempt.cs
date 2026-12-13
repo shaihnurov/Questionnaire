@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using QuizFactory.Domain.Enums;
+using QuizFactory.Domain.Services;
 using QuizFactory.Domain.ValueObjects;
 
 namespace QuizFactory.Domain.Entities;
@@ -60,6 +61,11 @@ public sealed class Attempt : AggregateRoot
     public bool IsCompleted => _served.Count(question => question.AnswerIndex.HasValue) == QuestionLimit;
 
     /// <summary>
+    /// Признак обработки результата для адаптации
+    /// </summary>
+    internal bool AdaptationProcessed { get; private set; }
+
+    /// <summary>
     /// Восстанавливает попытку из базы
     /// </summary>
     private Attempt() { }
@@ -67,14 +73,14 @@ public sealed class Attempt : AggregateRoot
     /// <summary>
     /// Создаёт попытку с независимым снимком доступных вопросов
     /// </summary>
-    public Attempt(Guid playerId, Quiz quiz, SourceSnapshot source, int startingDifficulty = 2)
+    public Attempt(Guid playerId, Quiz quiz, SourceSnapshot source, int startingDifficulty = DifficultyRules.Initial)
     {
         ArgumentNullException.ThrowIfNull(quiz);
         ArgumentNullException.ThrowIfNull(source);
 
         if (playerId == Guid.Empty)
             throw new ArgumentException("A player ID is required.", nameof(playerId));
-        if (startingDifficulty is < 1 or > 3)
+        if (startingDifficulty is < DifficultyRules.Min or > DifficultyRules.Max)
             throw new ArgumentOutOfRangeException(nameof(startingDifficulty));
         if (quiz.Status != QuizStatus.ReadyForPublication)
             throw new InvalidOperationException("Only published quizzes can be played.");
@@ -148,7 +154,7 @@ public sealed class Attempt : AggregateRoot
 
         served.Answer(optionIndex, points);
         Score = Math.Max(0, _served.Sum(item => item.Points));
-        TargetDifficulty = Math.Clamp(TargetDifficulty + (correct ? 1 : -1), 1, 3);
+        TargetDifficulty = Math.Clamp(TargetDifficulty + (correct ? DifficultyRules.Step : -DifficultyRules.Step), DifficultyRules.Min, DifficultyRules.Max);
 
         Touch();
         return points;
@@ -163,6 +169,15 @@ public sealed class Attempt : AggregateRoot
             throw new InvalidOperationException("The attempt is incomplete.");
 
         return _served.Sum(question => GetSnapshot(question.QuestionId).Mechanic == Mechanic.ImageReveal ? 150 : 100);
+    }
+
+    /// <summary>
+    /// Отмечает результат как обработанный для адаптации
+    /// </summary>
+    internal void MarkAdaptationProcessed()
+    {
+        AdaptationProcessed = true;
+        Touch();
     }
 
     /// <summary>

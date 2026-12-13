@@ -116,6 +116,16 @@ internal sealed class QuizRepository(QuizFactoryDbContext db, DbContextOptions<Q
          select source.Url).SingleAsync(cancellationToken);
 
     /// <inheritdoc/>
+    public async Task<(QuizKind QuizKind, string TopicTitle)> GetAdaptationDetailsAsync(Guid quizId, CancellationToken cancellationToken)
+    {
+        var details = await (from quiz in db.Set<Quiz>().AsNoTracking()
+                             where quiz.Id == quizId
+                             join topic in db.Set<Topic>().AsNoTracking() on quiz.TopicId equals topic.Id
+                             select new { quiz.Kind, topic.Title }).SingleAsync(cancellationToken);
+        return (details.Kind, details.Title);
+    }
+
+    /// <inheritdoc/>
     public async Task<bool> SaveEditorChangesAsync(CancellationToken cancellationToken)
     {
         try

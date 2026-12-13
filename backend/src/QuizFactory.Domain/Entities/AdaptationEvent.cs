@@ -23,6 +23,21 @@ public sealed class AdaptationEvent
     public Guid AttemptId { get; private set; }
 
     /// <summary>
+    /// Тип пройденной викторины
+    /// </summary>
+    public QuizKind QuizKind { get; private set; }
+
+    /// <summary>
+    /// Название темы на момент завершения
+    /// </summary>
+    public string TopicTitle { get; private set; } = null!;
+
+    /// <summary>
+    /// Доля максимального результата в процентах
+    /// </summary>
+    public decimal ScorePercent { get; private set; }
+
+    /// <summary>
     /// Значение до сигнала
     /// </summary>
     public decimal OldValue { get; private set; }
@@ -50,11 +65,14 @@ public sealed class AdaptationEvent
     /// <summary>
     /// Фиксирует результат применения сигнала
     /// </summary>
-    internal AdaptationEvent(AdaptationSignal signal, Guid attemptId, decimal oldValue, decimal newValue,
-        string reason, DateTimeOffset occurredAt)
+    internal AdaptationEvent(AdaptationSignal signal, Guid attemptId, QuizKind quizKind, string topicTitle, decimal scorePercent,
+        int oldValue, int newValue, string reason, DateTimeOffset occurredAt)
     {
         Signal = signal;
         AttemptId = attemptId;
+        QuizKind = quizKind;
+        TopicTitle = topicTitle;
+        ScorePercent = scorePercent;
         OldValue = oldValue;
         NewValue = newValue;
         Reason = reason;

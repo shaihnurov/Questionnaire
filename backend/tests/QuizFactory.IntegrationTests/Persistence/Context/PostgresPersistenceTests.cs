@@ -175,7 +175,7 @@ public sealed class PostgresPersistenceTests(PostgresFixture fixture) : IClassFi
         for (var index = 0; index < Attempt.QuestionLimit; index++)
             finishedAttempt.Answer(finishedAttempt.ServeNext().QuestionId, 0);
         var adaptation = new PlayerAdaptation(attempt.PlayerId);
-        adaptation.ApplyAttempt(finishedAttempt, DomainFixture.Now);
+        adaptation.ApplyAttempt(finishedAttempt, quiz.Kind, topic.Title, DomainFixture.Now);
 
         await using (var setup = fixture.Services.CreateAsyncScope())
         {

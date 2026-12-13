@@ -14,4 +14,9 @@ public sealed class PlayException(int status, string code, string message) : Exc
     /// Стабильный код причины
     /// </summary>
     public string Code { get; } = code;
+
+    /// <summary>
+    /// Создаёт ошибку исчерпанного повтора записи адаптации
+    /// </summary>
+    internal static PlayException AdaptationConflict() => new(409, "adaptation_version_conflict", "Starting difficulty changed. Try again.");
 }

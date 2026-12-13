@@ -51,3 +51,7 @@ export function getPlayerIdentity(): PlayerIdentity {
 
   return (identity = { id: generateId(), storage: 'memory' })
 }
+
+export function playerHeader(playerId = getPlayerIdentity().id) {
+  return { 'X-Player-Id': playerId }
+}

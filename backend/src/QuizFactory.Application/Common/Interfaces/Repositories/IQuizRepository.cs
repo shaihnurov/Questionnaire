@@ -1,6 +1,7 @@
 using QuizFactory.Application.Features.Play;
 using QuizFactory.Application.Features.Quizzes;
 using QuizFactory.Domain.Entities;
+using QuizFactory.Domain.Enums;
 
 namespace QuizFactory.Application.Common.Interfaces.Repositories;
 
@@ -48,6 +49,11 @@ public interface IQuizRepository
     /// Читает адрес закреплённой ревизии источника
     /// </summary>
     Task<Uri> GetOriginalSourceUrlAsync(Guid quizId, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// Читает тип викторины и название темы для журнала адаптации
+    /// </summary>
+    Task<(QuizKind QuizKind, string TopicTitle)> GetAdaptationDetailsAsync(Guid quizId, CancellationToken cancellationToken);
 
     /// <summary>
     /// Читает исходный снимок викторины для проверки правки

@@ -1,5 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from 'react-router'
+import { getPlayerIdentity } from '../../../shared/api/playerIdentity'
+import {
+  adaptationQueryKey,
+  playResultQueryKey,
+} from '../../../shared/api/playerQueries'
 import {
   changeAttempt,
   getAttempt,
@@ -49,11 +54,19 @@ export function useAttempt(id: string) {
     onMutate: () => cache.cancelQueries({ queryKey, exact: true }),
     onSuccess: (result) => {
       cache.setQueryData(queryKey, result.state)
+      if (result.state.isCompleted) {
+        void cache.invalidateQueries({
+          queryKey: adaptationQueryKey(getPlayerIdentity().id),
+          exact: true,
+        })
+      }
     },
     onError: () => cache.invalidateQueries({ queryKey, exact: true }),
   })
   const hasConflict =
-    change.error instanceof PlayRequestError && change.error.status === 409
+    change.error instanceof PlayRequestError &&
+    change.error.status === 409 &&
+    change.error.code !== 'adaptation_version_conflict'
 
   async function retryChange() {
     const command = change.variables
@@ -77,7 +90,7 @@ export function useAttempt(id: string) {
 
 export function useAttemptResult(id: string) {
   return useQuery({
-    queryKey: ['play', 'result', id],
+    queryKey: [...playResultQueryKey, id],
     queryFn: async ({ signal }) => {
       try {
         return { result: await getAttemptResult(id, signal) }

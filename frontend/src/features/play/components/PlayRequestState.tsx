@@ -16,13 +16,18 @@ export function PlayError({
   error,
   retry,
   pending = false,
+  inline = false,
 }: {
   error: Error
   retry: () => void
   pending?: boolean
+  inline?: boolean
 }) {
   return (
-    <Alert status="danger" className={notificationClass}>
+    <Alert
+      status="danger"
+      className={inline ? 'shadow-overlay' : notificationClass}
+    >
       <Alert.Indicator />
       <Alert.Content>
         <Alert.Title role="alert">{error.message}</Alert.Title>

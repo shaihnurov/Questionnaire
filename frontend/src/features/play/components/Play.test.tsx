@@ -24,6 +24,15 @@ import {
   type PlayQuiz,
 } from '../api/play'
 
+vi.mock(import('../../adaptation/api/adaptation'), () => ({
+  getAdaptation: vi.fn(async () => ({
+    startingDifficulty: 2,
+    rules: { initial: 2, min: 1, max: 3, upPercent: 75, downPercent: 40 },
+    events: [],
+  })),
+  resetAdaptation: vi.fn(),
+}))
+
 vi.mock(import('../api/play'), async (original) => ({
   ...(await original()),
   changeAttempt: vi.fn(),
@@ -117,6 +126,7 @@ const result: AttemptResult = {
   score: 400,
   maximumScore: 500,
   bestStreak: 3,
+  adaptation: null,
   questions: [
     {
       questionId: first.questionId,
@@ -346,6 +356,36 @@ describe('Play mode', () => {
     )
     expect(getAttempt).toHaveBeenCalledTimes(3)
     expect(changeAttempt).toHaveBeenCalledOnce()
+  })
+
+  it('lets the player retry a final answer after an adaptation conflict', async () => {
+    vi.mocked(getAttempt).mockResolvedValue({
+      ...initial,
+      answeredCount: 3,
+      currentQuestion: { ...first, position: 4 },
+    })
+    vi.mocked(changeAttempt)
+      .mockRejectedValueOnce(
+        new PlayRequestError(
+          409,
+          'Starting difficulty changed. Try again.',
+          'adaptation_version_conflict',
+        ),
+      )
+      .mockResolvedValueOnce({ state: finished, feedback })
+    renderRoute(playUrl)
+
+    fireEvent.click(await screen.findByRole('radio', { name: 'Voyager' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Submit answer' }))
+    expect(await screen.findByText('Starting difficulty changed. Try again.')).toBeVisible()
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }))
+
+    await waitFor(() => expect(changeAttempt).toHaveBeenCalledTimes(2))
+    expect(changeAttempt).toHaveBeenLastCalledWith(initial.attemptId, {
+      kind: 'answer',
+      body: { questionId: first.questionId, optionIndex: 0 },
+    })
+    expect(screen.queryByText(conflictNotice)).not.toBeInTheDocument()
   })
 
   it('keeps the conflict message when the other tab completed the attempt', async () => {

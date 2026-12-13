@@ -4,6 +4,15 @@ import { describe, expect, it, vi } from 'vitest'
 import { AppProviders } from './AppProviders'
 import { AppRoutes } from './AppRoutes'
 
+vi.mock(import('../features/adaptation/api/adaptation'), () => ({
+  getAdaptation: vi.fn().mockResolvedValue({
+    startingDifficulty: 2,
+    rules: { initial: 2, min: 1, max: 3, upPercent: 75, downPercent: 40 },
+    events: [],
+  }),
+  resetAdaptation: vi.fn(),
+}))
+
 vi.mock(import('../features/play/api/play'), async (original) => ({
   ...(await original()),
   listPlayQuizzes: vi.fn().mockResolvedValue([
@@ -21,6 +30,7 @@ vi.mock(import('../features/play/api/play'), async (original) => ({
     maximumScore: 400,
     bestStreak: 2,
     questions: [],
+    adaptation: null,
   }),
 }))
 
