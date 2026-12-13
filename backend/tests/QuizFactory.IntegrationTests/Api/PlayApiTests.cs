@@ -284,6 +284,7 @@ public sealed class PlayApiTests(PostgresFixture fixture) : IClassFixture<Postgr
             var option = Enumerable.Range(0, options.Length).Single(item => options[item].IsCorrect == (index != 0));
             var response = await AnswerAsync(client, state.AttemptId, question.QuestionId, option);
             Assert.Equal(index == 0 ? -50 : 100, response.Feedback.Points);
+            Assert.Equal(source.Url, response.Feedback.SourceUrl);
             state = response.State;
             Assert.Equal(Math.Max(0, index * 100 - 50), state.Score);
             Assert.Equal(index, state.CurrentStreak);

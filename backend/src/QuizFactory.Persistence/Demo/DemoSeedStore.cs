@@ -47,15 +47,18 @@ public sealed class DemoSeedStore(QuizFactoryDbContext db)
     {
         await using var transaction = await db.Database.BeginTransactionAsync(IsolationLevel.RepeatableRead, cancellationToken);
         var topics = await db.Set<Topic>().AsNoTracking().Where(topic => topic.Title == TopicTitle).Take(2).ToArrayAsync(cancellationToken);
+
         if (topics.Length != 1)
             throw new InvalidOperationException($"Expected one topic titled '{TopicTitle}', found {(topics.Length == 0 ? "none" : "more than one")}.");
+
         var topic = topics[0];
         var quizzes = await db.Set<Quiz>().AsNoTracking().Where(quiz => quiz.TopicId == topic.Id).OrderBy(quiz => quiz.Kind).ToArrayAsync(cancellationToken);
         var kinds = Enum.GetValues<QuizKind>();
-        var batches = quizzes.GroupBy(quiz => (quiz.GenerationJobId, quiz.SourceSnapshotId))
-            .Where(batch => batch.Select(quiz => quiz.Kind).SequenceEqual(kinds)).Take(2).ToArray();
+        var batches = quizzes.GroupBy(quiz => (quiz.GenerationJobId, quiz.SourceSnapshotId)).Where(batch => batch.Select(quiz => quiz.Kind).SequenceEqual(kinds)).Take(2).ToArray();
+
         if (batches.Length != 1)
             throw new InvalidOperationException($"Expected one complete set of five quizzes for '{TopicTitle}', found {(batches.Length == 0 ? "none" : "more than one")}.");
+
         var batch = batches[0];
         var snapshot = await db.Set<SourceSnapshot>().AsNoTracking().SingleAsync(
             source => source.TopicId == topic.Id && source.Id == batch.Key.SourceSnapshotId, cancellationToken);
@@ -75,17 +78,22 @@ public sealed class DemoSeedStore(QuizFactoryDbContext db)
             return;
 
         await using var file = File.OpenRead(path);
+
         var seed = await JsonSerializer.DeserializeAsync<DemoSeed>(file, JsonOptions, cancellationToken)
             ?? throw new InvalidDataException("The demo seed file is empty.");
+
         var pageId = seed.Topic.WikipediaPageId;
+
         await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock({TopicRepository.TopicWriteLock})", cancellationToken);
+
         if (await db.Set<Topic>().AnyAsync(topic => topic.Id == seed.Topic.Id || (pageId.HasValue && topic.WikipediaPageId == pageId), cancellationToken))
             return;
 
         var (topic, quizzes) = seed.Restore();
         db.Add(topic);
         db.AddRange(quizzes);
+
         await db.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
     }

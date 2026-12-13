@@ -9,7 +9,7 @@ namespace QuizFactory.Application.Features.Topics.Queries.GetTopic;
 /// Открывает снимок темы и при необходимости загружает материалы
 /// </summary>
 public sealed class GetTopicHandler(ITopicRepository topics, ITopicSource source, GenerationRequirements requirements, IGenerationJobRepository jobs,
-    IQuizRepository quizzes) : IRequestHandler<GetTopicQuery, TopicDetailsDto?>
+    IQuizEditorQueries quizzes) : IRequestHandler<GetTopicQuery, TopicDetailsDto?>
 {
     /// <inheritdoc/>
     public async Task<TopicDetailsDto?> Handle(GetTopicQuery request, CancellationToken cancellationToken)

@@ -15,10 +15,9 @@ internal sealed record DemoSeed(string Attribution, DemoSeed.TopicData Topic, De
     /// </summary>
     public static DemoSeed From(string attribution, Topic topic, SourceSnapshot snapshot, IEnumerable<Quiz> quizzes) =>
         new(attribution, new(topic.Id, topic.Title, topic.Rank, topic.Version, topic.WikipediaPageId, topic.SourceUrl, topic.Summary,
-            topic.RankingDay, topic.IsTrending, topic.ViewHistory),
-            new(snapshot.Id, snapshot.Url, snapshot.RetrievedAt, snapshot.Fragments, snapshot.Images),
-            quizzes.Select(quiz => new QuizData(quiz.Id, quiz.Kind, quiz.Status, quiz.Version, quiz.Questions.Select(question =>
-                new QuestionData(question.Id, question.Position, question.IsEnabled, question.Content)).ToArray())).ToArray());
+            topic.RankingDay, topic.IsTrending, topic.ViewHistory), new(snapshot.Id, snapshot.Url, snapshot.RetrievedAt, snapshot.Fragments, snapshot.Images),
+            [.. quizzes.Select(quiz => new QuizData(quiz.Id, quiz.Kind, quiz.Status, quiz.Version, [.. quiz.Questions.Select(question =>
+                new QuestionData(question.Id, question.Position, question.IsEnabled, question.Content))]))]);
 
     /// <summary>
     /// Восстанавливает граф с сохранёнными идентификаторами и статусами
@@ -26,8 +25,7 @@ internal sealed record DemoSeed(string Attribution, DemoSeed.TopicData Topic, De
     public (Topic Topic, Quiz[] Quizzes) Restore()
     {
         var source = new SourceSnapshot(Snapshot.Id, Topic.Id, Snapshot.Url, Snapshot.RetrievedAt, Snapshot.Fragments, Snapshot.Images);
-        var topic = new Topic(source, Topic.Title, Topic.Rank, Topic.Version, Topic.WikipediaPageId, Topic.SourceUrl, Topic.Summary,
-            Topic.RankingDay, Topic.IsTrending, Topic.ViewHistory);
+        var topic = new Topic(source, Topic.Title, Topic.Rank, Topic.Version, Topic.WikipediaPageId, Topic.SourceUrl, Topic.Summary, Topic.RankingDay, Topic.IsTrending, Topic.ViewHistory);
         var quizzes = Quizzes.Select(quiz => new Quiz(quiz.Id, source, quiz.Kind, quiz.Status, quiz.Version,
             quiz.Questions.Select(question => new Question(question.Id, question.Position, question.Content, question.IsEnabled)))).ToArray();
         return (topic, quizzes);

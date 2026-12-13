@@ -5,6 +5,7 @@ using QuizFactory.Application.Common.Interfaces;
 using QuizFactory.Application.Common.Interfaces.Repositories;
 using QuizFactory.Persistence.Context;
 using QuizFactory.Persistence.Demo;
+using QuizFactory.Persistence.Queries;
 using QuizFactory.Persistence.Repositories;
 
 namespace QuizFactory.Persistence;
@@ -22,6 +23,8 @@ public static class DependencyInjection
         services.AddDbContext<QuizFactoryDbContext>(options => options.UseNpgsql(configuration.GetConnectionString("Postgres")));
         services.AddScoped<ITopicRepository, TopicRepository>();
         services.AddScoped<IQuizRepository, QuizRepository>();
+        services.AddScoped<IQuizEditorQueries, QuizEditorQueries>();
+        services.AddScoped<IPlayQuizQueries, PlayQuizQueries>();
         services.AddScoped<IGenerationJobRepository, GenerationJobRepository>();
         services.AddScoped<IAttemptRepository, AttemptRepository>();
         services.AddScoped<DemoSeedStore>();

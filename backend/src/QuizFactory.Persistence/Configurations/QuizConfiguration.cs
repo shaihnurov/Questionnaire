@@ -15,6 +15,7 @@ internal sealed class QuizConfiguration : IEntityTypeConfiguration<Quiz>
     public void Configure(EntityTypeBuilder<Quiz> entity)
     {
         Mapping.Aggregate(entity, "Quizzes");
+
         entity.HasOne<GenerationJob>().WithMany().HasForeignKey(item => item.GenerationJobId).OnDelete(DeleteBehavior.Restrict);
         entity.HasIndex(item => new { item.GenerationJobId, item.Kind }).IsUnique();
         entity.HasOne<SourceSnapshot>().WithMany().HasForeignKey(item => new { item.TopicId, item.SourceSnapshotId }).OnDelete(DeleteBehavior.Restrict);

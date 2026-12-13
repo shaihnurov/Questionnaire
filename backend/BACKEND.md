@@ -32,6 +32,8 @@ Tests: `backend/tests/QuizFactory.UnitTests`, `QuizFactory.IntegrationTests`.
 - Validation runs in a MediatR pipeline behavior.
 - Invariants and status transitions live in Domain methods, not in handlers or setters.
 - Repositories are per aggregate. No generic repository. Read queries project to DTOs, `AsNoTracking`.
+- Cross-aggregate quiz projections for the editor and game use dedicated interfaces in Application and implementations in `Persistence/Queries/`.
+- The topic repository reads individual source snapshots by topic and snapshot ID.
 - Never expose entities from the API.
 - Errors are RFC 7807 ProblemDetails with a stable `code`; generation errors also carry `stage`.
 - Async all the way with `CancellationToken`.

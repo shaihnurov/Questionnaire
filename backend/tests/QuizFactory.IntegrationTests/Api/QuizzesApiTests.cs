@@ -123,6 +123,43 @@ public sealed class QuizzesApiTests(PostgresFixture fixture) : IClassFixture<Pos
     }
 
     /// <summary>
+    /// Проверяет порядок викторин по времени задания и сохранение викторин без задания
+    /// </summary>
+    [Fact]
+    public async Task ListsGeneratedQuizzesNewestFirstAndKeepsQuizzesWithoutJobs()
+    {
+        var (topic, source) = DomainFixture.CreateTopic();
+        var older = new GenerationJob(topic.Id);
+        older.Start();
+        older.Fail("Generation stopped.");
+        var newer = new GenerationJob(topic.Id);
+        newer.Start();
+        newer.Fail("Generation stopped.");
+        var olderTime = DomainFixture.Now;
+        var newerTime = olderTime.AddMinutes(1);
+        var first = DomainFixture.CreateQuiz(source, QuizKind.DeepDive, newer.Id);
+        var second = DomainFixture.CreateQuiz(source, QuizKind.TrueOrFalse, older.Id);
+        var standalone = DomainFixture.CreateQuiz(source, QuizKind.QuickFacts);
+        await using (var scope = fixture.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<QuizFactoryDbContext>();
+            db.AddRange(topic, older, newer, first, second, standalone);
+            db.Entry(older).Property(job => job.QueuedAt).CurrentValue = olderTime;
+            db.Entry(newer).Property(job => job.QueuedAt).CurrentValue = newerTime;
+            await db.SaveChangesAsync();
+        }
+
+        await using var app = fixture.CreateFactory();
+        using var client = app.CreateClient();
+        var details = Assert.IsType<TopicDetailsDto>(await client.GetFromJsonAsync<TopicDetailsDto>($"/topics/{topic.Id}"));
+        Assert.Equal<QuizSummaryDto>([
+            new(first.Id, "DeepDive", "Draft", newerTime),
+            new(second.Id, "TrueOrFalse", "Draft", olderTime),
+            new(standalone.Id, "QuickFacts", "Draft", null)
+        ], details.Quizzes);
+    }
+
+    /// <summary>
     /// Сохраняет тему и викторины в изолированной тестовой базе
     /// </summary>
     private async Task SaveAsync(Topic topic, params Quiz[] quizzes)

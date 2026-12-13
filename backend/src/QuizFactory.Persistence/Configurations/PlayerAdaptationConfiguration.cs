@@ -15,6 +15,7 @@ internal sealed class PlayerAdaptationConfiguration : IEntityTypeConfiguration<P
     public void Configure(EntityTypeBuilder<PlayerAdaptation> entity)
     {
         Mapping.Aggregate(entity, "PlayerAdaptations");
+
         entity.OwnsMany(item => item.Events, events =>
         {
             events.ToTable("PlayerAdaptationEvents");
@@ -26,6 +27,7 @@ internal sealed class PlayerAdaptationConfiguration : IEntityTypeConfiguration<P
             events.HasOne<Attempt>().WithMany().HasForeignKey(item => item.AttemptId).OnDelete(DeleteBehavior.Restrict);
             events.HasIndex(item => item.AttemptId).IsUnique();
         });
+
         entity.Navigation(item => item.Events).HasField("_events").UsePropertyAccessMode(PropertyAccessMode.Field);
     }
 }

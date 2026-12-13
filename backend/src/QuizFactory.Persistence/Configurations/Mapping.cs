@@ -28,8 +28,7 @@ internal static class Mapping
     /// </summary>
     public static void Json<T>(PropertyBuilder<T> property)
     {
-        property.HasColumnType("jsonb").HasConversion(
-            value => JsonSerializer.Serialize(value, (JsonSerializerOptions?)null),
+        property.HasColumnType("jsonb").HasConversion(value => JsonSerializer.Serialize(value, (JsonSerializerOptions?)null),
             value => JsonSerializer.Deserialize<T>(value, (JsonSerializerOptions?)null)!);
     }
 

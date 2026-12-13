@@ -21,20 +21,23 @@ internal sealed class TopicRepository(QuizFactoryDbContext db) : ITopicRepositor
         db.Set<Topic>().Include(topic => topic.Snapshots).SingleOrDefaultAsync(topic => topic.Id == id, cancellationToken);
 
     /// <inheritdoc/>
+    public Task<SourceSnapshot?> GetSnapshotAsync(Guid topicId, Guid snapshotId, CancellationToken cancellationToken) =>
+        db.Set<SourceSnapshot>().AsNoTracking().SingleOrDefaultAsync(snapshot => snapshot.TopicId == topicId && snapshot.Id == snapshotId, cancellationToken);
+
+    /// <inheritdoc/>
     public void Add(Topic topic) => db.Add(topic);
 
     /// <inheritdoc/>
     public async Task<IReadOnlyList<TopicSummaryDto>> ListAsync(CancellationToken cancellationToken)
     {
-        var topics = await db.Set<Topic>().AsNoTracking()
-            .Where(item => item.IsDemo || item.IsTrending)
+        var topics = await db.Set<Topic>().AsNoTracking().Where(item => item.IsDemo || item.IsTrending)
             .OrderBy(item => item.IsDemo).ThenBy(item => item.Rank).ThenBy(item => item.Id)
             .Select(item => new { item.Id, item.Title, item.IsDemo, item.Rank, item.RankingDay, item.SourceUrl, item.Summary, item.ViewHistory })
             .ToListAsync(cancellationToken);
 
-        return topics.Select(item => new TopicSummaryDto(item.Id, item.Title, item.IsDemo ? "Demo" : "Wikipedia", item.SourceUrl,
+        return [.. topics.Select(item => new TopicSummaryDto(item.Id, item.Title, item.IsDemo ? "Demo" : "Wikipedia", item.SourceUrl,
             item.Summary, item.IsDemo, item.IsDemo ? null : item.Rank, item.ViewHistory.FirstOrDefault(view => view.Day == item.RankingDay)?.Views,
-            item.IsDemo ? [] : item.ViewHistory)).ToArray();
+            item.IsDemo ? [] : item.ViewHistory))];
     }
 
     /// <inheritdoc/>
@@ -46,8 +49,8 @@ internal sealed class TopicRepository(QuizFactoryDbContext db) : ITopicRepositor
             await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
             await db.Database.ExecuteSqlAsync($"SELECT pg_advisory_xact_lock({TopicWriteLock})", cancellationToken);
 
-            var topics = await db.Set<Topic>().Where(item => item.IsTrending || (item.WikipediaPageId.HasValue && pageIds.Contains(item.WikipediaPageId.Value)))
-                .ToListAsync(cancellationToken);
+            var topics = await db.Set<Topic>().Where(item => item.IsTrending || (item.WikipediaPageId.HasValue && pageIds.Contains(item.WikipediaPageId.Value))).ToListAsync(cancellationToken);
+
             if (topics.Any(item => item.IsTrending && item.RankingDay > ranking.Day))
                 return;
 

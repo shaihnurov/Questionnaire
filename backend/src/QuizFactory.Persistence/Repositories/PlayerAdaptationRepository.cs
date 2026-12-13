@@ -26,8 +26,7 @@ internal sealed class PlayerAdaptationRepository(QuizFactoryDbContext db) : IPla
 
     /// <inheritdoc/>
     public Task<int?> GetStartingDifficultyAsync(Guid id, CancellationToken cancellationToken) =>
-        db.Set<PlayerAdaptation>().AsNoTracking().Where(item => item.Id == id).Select(item => (int?)item.StartingDifficulty)
-            .SingleOrDefaultAsync(cancellationToken);
+        db.Set<PlayerAdaptation>().AsNoTracking().Where(item => item.Id == id).Select(item => (int?)item.StartingDifficulty).SingleOrDefaultAsync(cancellationToken);
 
     /// <inheritdoc/>
     public async Task<AdaptationDto?> GetSummaryAsync(Guid id, CancellationToken cancellationToken)

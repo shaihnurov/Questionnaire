@@ -15,11 +15,14 @@ internal sealed class AttemptConfiguration : IEntityTypeConfiguration<Attempt>
     public void Configure(EntityTypeBuilder<Attempt> entity)
     {
         Mapping.Aggregate(entity, "Attempts");
+
         entity.HasOne<Quiz>().WithMany().HasForeignKey(item => item.QuizId).OnDelete(DeleteBehavior.Restrict);
         entity.HasIndex(item => item.PlayerId);
         entity.Ignore(item => item.IsCompleted);
         entity.Property<bool>("AdaptationProcessed");
+
         Mapping.JsonArray(entity.Property(item => item.Pool));
+
         entity.OwnsMany(item => item.Served, served =>
         {
             served.ToTable("ServedQuestions");
@@ -28,6 +31,7 @@ internal sealed class AttemptConfiguration : IEntityTypeConfiguration<Attempt>
             served.Property(item => item.Position).ValueGeneratedNever();
             served.HasIndex("AttemptId", nameof(ServedQuestion.QuestionId)).IsUnique();
         });
+
         entity.Navigation(item => item.Served).HasField("_served").UsePropertyAccessMode(PropertyAccessMode.Field);
     }
 }

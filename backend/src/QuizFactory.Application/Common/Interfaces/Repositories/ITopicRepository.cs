@@ -14,6 +14,11 @@ public interface ITopicRepository
     Task<Topic?> GetAsync(Guid id, CancellationToken cancellationToken);
 
     /// <summary>
+    /// Читает конкретный снимок материалов темы
+    /// </summary>
+    Task<SourceSnapshot?> GetSnapshotAsync(Guid topicId, Guid snapshotId, CancellationToken cancellationToken);
+
+    /// <summary>
     /// Добавляет тему в текущую единицу работы
     /// </summary>
     void Add(Topic topic);

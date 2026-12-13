@@ -15,9 +15,11 @@ internal sealed class SourceSnapshotConfiguration : IEntityTypeConfiguration<Sou
     public void Configure(EntityTypeBuilder<SourceSnapshot> entity)
     {
         entity.ToTable("SourceSnapshots");
+
         entity.HasKey(item => new { item.TopicId, item.Id });
         entity.Property(item => item.Id).ValueGeneratedNever();
         entity.Property(item => item.Url).HasConversion<string>();
+
         Mapping.JsonArray(entity.Property(item => item.Fragments));
         Mapping.JsonArray(entity.Property(item => item.Images));
     }

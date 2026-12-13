@@ -9,13 +9,13 @@ namespace QuizFactory.Application.Features.Play;
 /// <summary>
 /// Выполняет игровые сценарии над снимком попытки
 /// </summary>
-internal sealed class PlayService(IAttemptRepository attempts, IQuizRepository quizzes, IStartingDifficultyProvider startingDifficulty,
-    IPlayerAdaptationRepository adaptations, TimeProvider clock)
+internal sealed class PlayService(IAttemptRepository attempts, IQuizRepository quizzes, ITopicRepository topics, IPlayQuizQueries quizQueries,
+    IStartingDifficultyProvider startingDifficulty, IPlayerAdaptationRepository adaptations, TimeProvider clock)
 {
     /// <summary>
     /// Читает каталог опубликованных викторин
     /// </summary>
-    public Task<IReadOnlyList<PlayQuizDto>> ListAsync(CancellationToken token) => quizzes.ListReadyAsync(token);
+    public Task<IReadOnlyList<PlayQuizDto>> ListAsync(CancellationToken token) => quizQueries.ListReadyAsync(token);
 
     /// <summary>
     /// Сохраняет новую попытку с первым вопросом
@@ -26,7 +26,7 @@ internal sealed class PlayService(IAttemptRepository attempts, IQuizRepository q
         if (quiz.Status != QuizStatus.ReadyForPublication)
             throw new PlayException(409, "quiz_not_ready", "This quiz is not ready to play.");
 
-        var source = await quizzes.GetSourceSnapshotAsync(quiz.TopicId, quiz.SourceSnapshotId, token)
+        var source = await topics.GetSnapshotAsync(quiz.TopicId, quiz.SourceSnapshotId, token)
             ?? throw new InvalidOperationException("The original quiz snapshot is missing.");
 
         var attempt = new Attempt(playerId, quiz, source, await startingDifficulty.GetAsync(playerId, token));
@@ -80,11 +80,13 @@ internal sealed class PlayService(IAttemptRepository attempts, IQuizRepository q
             if (optionIndex < 0 || optionIndex >= snapshot.Options.Length)
                 throw new PlayException(400, "invalid_option_index", "Choose an available answer option.");
 
-            var sourceUrl = await quizzes.GetOriginalSourceUrlAsync(attempt.QuizId, token);
             attempt.Answer(questionId, optionIndex);
+            Uri sourceUrl;
             if (attempt.IsCompleted)
             {
-                var result = await SaveCompletionAsync(attempt, token);
+                var completion = await quizQueries.GetCompletionDetailsAsync(attempt.QuizId, token);
+                sourceUrl = completion.SourceUrl;
+                var result = await SaveCompletionAsync(attempt, completion.QuizKind, completion.TopicTitle, token);
                 if (result == AdaptationWriteResult.AttemptConflict)
                     throw await AttemptConflictAsync(attempt, questionId, token);
                 if (result == AdaptationWriteResult.AdaptationConflict)
@@ -92,6 +94,7 @@ internal sealed class PlayService(IAttemptRepository attempts, IQuizRepository q
             }
             else
             {
+                sourceUrl = await quizQueries.GetOriginalSourceUrlAsync(attempt.QuizId, token);
                 attempt.ServeNext();
                 await SaveAsync(attempt, questionId, token);
             }
@@ -111,7 +114,7 @@ internal sealed class PlayService(IAttemptRepository attempts, IQuizRepository q
         if (!attempt.IsCompleted)
             throw new PlayException(409, "result_not_ready", "This attempt is still in progress.");
 
-        var sourceUrl = await quizzes.GetOriginalSourceUrlAsync(attempt.QuizId, token);
+        var sourceUrl = await quizQueries.GetOriginalSourceUrlAsync(attempt.QuizId, token);
         var adaptation = await adaptations.GetAttemptAdaptationAsync(playerId, attemptId, token);
         return PlayMapping.Result(attempt, sourceUrl, adaptation);
     }
@@ -119,9 +122,8 @@ internal sealed class PlayService(IAttemptRepository attempts, IQuizRepository q
     /// <summary>
     /// Сохраняет последний ответ и адаптацию одной транзакцией
     /// </summary>
-    private async Task<AdaptationWriteResult> SaveCompletionAsync(Attempt attempt, CancellationToken token)
+    private async Task<AdaptationWriteResult> SaveCompletionAsync(Attempt attempt, QuizKind quizKind, string topicTitle, CancellationToken token)
     {
-        var (quizKind, topicTitle) = await quizzes.GetAdaptationDetailsAsync(attempt.QuizId, token);
         var adaptation = await adaptations.GetAsync(attempt.PlayerId, token);
         if (adaptation is null)
         {

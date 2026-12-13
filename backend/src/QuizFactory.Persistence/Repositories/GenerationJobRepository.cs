@@ -47,6 +47,7 @@ internal sealed class GenerationJobRepository(QuizFactoryDbContext db) : IGenera
     {
         var query = db.Set<GenerationJob>().AsNoTracking();
         query = jobId.HasValue ? query.Where(job => job.Id == jobId) : query.Where(job => job.TopicId == topicId);
+
         var item = await query.OrderByDescending(job => job.State == GenerationState.Pending || job.State == GenerationState.Running)
             .ThenByDescending(job => job.QueuedAt).ThenBy(job => job.Id)
             .Select(job => new
@@ -60,12 +61,14 @@ internal sealed class GenerationJobRepository(QuizFactoryDbContext db) : IGenera
                 job.FailedQuizzes,
                 Links = db.Set<Quiz>().Where(quiz => quiz.GenerationJobId == job.Id).OrderBy(quiz => quiz.Kind).Select(quiz => new { quiz.Id, quiz.Kind }).ToArray()
             }).FirstOrDefaultAsync(token);
+
         if (item is null)
             return null;
+
         var progress = item.State == GenerationState.Pending ? item.Links.Length : item.CompletedQuizzes;
         return new GenerationJobDto(item.Id, item.TopicId, item.State.ToString(), item.Stage.ToString(), progress, Enum.GetValues<QuizKind>().Length,
-            item.Error, item.Links.Select(link => new QuizLinkDto(link.Id, link.Kind.ToString())).ToArray(),
-            item.FailedQuizzes.Select(failure => new FailedQuizDto(failure.Kind.ToString(), failure.Reasons.ToArray())).ToArray());
+            item.Error, [.. item.Links.Select(link => new QuizLinkDto(link.Id, link.Kind.ToString()))],
+            [.. item.FailedQuizzes.Select(failure => new FailedQuizDto(failure.Kind.ToString(), [.. failure.Reasons]))]);
     }
 
     /// <inheritdoc/>
