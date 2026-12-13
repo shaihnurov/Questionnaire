@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -11,11 +12,14 @@ namespace QuizFactory.Infrastructure.Generation;
 /// <summary>
 /// Единственный обработчик очереди PostgreSQL
 /// </summary>
-public sealed class GenerationWorker(IServiceScopeFactory scopes, ILogger<GenerationWorker> logger) : BackgroundService
+public sealed class GenerationWorker(IServiceScopeFactory scopes, IConfiguration configuration, ILogger<GenerationWorker> logger) : BackgroundService
 {
     /// <inheritdoc/>
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        if (string.IsNullOrWhiteSpace(configuration.GetConnectionString("Postgres")))
+            return;
+
         var recover = true;
         while (!stoppingToken.IsCancellationRequested)
         {

@@ -16,7 +16,7 @@ public sealed class PostgresFixture : IAsyncLifetime
     /// <summary>
     /// Изолированный контейнер базы для набора тестов
     /// </summary>
-    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:17-alpine").Build();
+    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:18-alpine").Build();
 
     /// <summary>
     /// Хост, который применяет миграцию при инициализации

@@ -11,5 +11,9 @@ public sealed class TestApiFactory : WebApplicationFactory<Program>
 {
     /// <inheritdoc/>
     protected override void ConfigureWebHost(IWebHostBuilder builder) =>
-        builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string, string?> { ["DemoSeed:Enabled"] = "false" }));
+        builder.ConfigureAppConfiguration((_, config) => config.AddInMemoryCollection(new Dictionary<string, string?>
+        {
+            ["ConnectionStrings:Postgres"] = "",
+            ["DemoSeed:Enabled"] = "false"
+        }));
 }

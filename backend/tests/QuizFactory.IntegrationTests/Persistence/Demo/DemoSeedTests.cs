@@ -25,7 +25,7 @@ public sealed class DemoSeedTests : IAsyncLifetime
     /// <summary>
     /// Контейнер с отдельными исходной и целевой базами
     /// </summary>
-    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:17-alpine").Build();
+    private readonly PostgreSqlContainer _postgres = new PostgreSqlBuilder("postgres:18-alpine").Build();
 
     /// <summary>
     /// Временный каталог демофайла

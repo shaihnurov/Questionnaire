@@ -10,7 +10,7 @@ var exportDemo = args is ["export-demo"];
 var builder = WebApplication.CreateBuilder(exportDemo ? [] : args);
 
 builder.Services.AddSerilog((services, logger) => logger.ReadFrom.Configuration(builder.Configuration).ReadFrom.Services(services).Enrich.FromLogContext().WriteTo.Console());
-builder.Services.AddDomain().AddApplication().AddPersistence(builder.Configuration).AddInfrastructure(builder.Configuration).AddApi();
+builder.Services.AddDomain().AddApplication().AddPersistence(builder.Configuration).AddInfrastructure().AddApi();
 builder.Services.AddSwaggerGen();
 
 var app = builder.Build();

@@ -79,7 +79,7 @@ From the `backend/` directory, run `dotnet run --project src/QuizFactory.Api`. T
 
 - When `ConnectionStrings__Postgres` is set, the API applies migrations before accepting requests. A migration error is logged and stops the startup. In Docker Compose, the API starts after PostgreSQL is ready and restarts in case of an error.
 - If the connection string is empty, the API skips migrations and returns `503 Unhealthy` on `/health`.
-- PostgreSQL integration tests run `postgres:17-alpine` via Testcontainers. `dotnet test` requires access to the Docker Engine.
+- PostgreSQL integration tests run `postgres:18-alpine` via Testcontainers. `dotnet test` requires access to the Docker Engine.
 - `/openapi/v1.json` publishes the schema for the frontend type generator.
 - `appsettings.example.json` shows the configuration structure. The logging level can be set using the `Serilog__MinimumLevel__Default` variable.
 - Для загрузки тем из Wikipedia задайте `Wikipedia__UserAgent` в окружении API или в `.env` для Compose.
