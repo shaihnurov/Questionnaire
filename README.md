@@ -196,3 +196,5 @@ npm test
 ```
 
 Для Vitest и Testing Library Docker и запущенный API не требуются. Детали команд и API описаны в руководствах по [бэкенду](backend/BACKEND.md), [фронтенду](frontend/FRONTEND.md) и [экранам](frontend/SCREENS.md).
+
+- Код распространяется под лицензией MIT. Демонабор и цитаты из Wikipedia — под CC BY-SA 4.0
