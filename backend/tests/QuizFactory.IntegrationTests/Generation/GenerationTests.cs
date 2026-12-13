@@ -25,6 +25,32 @@ namespace QuizFactory.IntegrationTests.Generation;
 public sealed class GenerationTests(PostgresFixture fixture) : IClassFixture<PostgresFixture>
 {
     /// <summary>
+    /// Выполняет задание со строкой подключения из конфигурации тестового хоста
+    /// </summary>
+    [Fact]
+    public async Task ProcessesJobWithConnectionStringFromTestHost()
+    {
+        var (topic, _) = StubGenerator.CreateTopic();
+        await using (var scope = fixture.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<QuizFactoryDbContext>();
+            db.Add(topic);
+            await db.SaveChangesAsync();
+        }
+
+        await using var app = fixture.CreateFactory().WithWebHostBuilder(builder => builder.UseSetting("Generation:MinTextLength", "1")
+            .UseSetting("Llm:BaseUrl", "http://localhost/v1").UseSetting("Llm:Model", "test")
+            .ConfigureServices(services => services.AddSingleton<IQuestionGenerator>(new StubGenerator()).AddSingleton(new Random(17))));
+        using var client = app.CreateClient();
+        using var response = await client.PostAsync($"/topics/{topic.Id}/generate", null);
+        Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
+
+        var job = await WaitAsync(client, response.Headers.Location!.ToString());
+        Assert.Equal("Completed", job.State);
+        Assert.Equal(5, job.Quizzes.Length);
+    }
+
+    /// <summary>
     /// Проверяет восстановление, ошибку, повтор и сохранение порядка вариантов
     /// </summary>
     [Fact]

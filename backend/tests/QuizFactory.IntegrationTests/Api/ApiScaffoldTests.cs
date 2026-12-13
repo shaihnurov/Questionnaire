@@ -4,7 +4,9 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Npgsql;
+using QuizFactory.Infrastructure.Generation;
 using QuizFactory.IntegrationTests.Api.Controllers;
 
 namespace QuizFactory.IntegrationTests.Api;
@@ -15,14 +17,14 @@ namespace QuizFactory.IntegrationTests.Api;
 public class ApiScaffoldTests(TestApiFactory factory) : IClassFixture<TestApiFactory>
 {
     /// <summary>
-    /// Возвращает 503, когда строка подключения не задана
+    /// Отключает обработку очереди и возвращает 503 без строки подключения
     /// </summary>
     [Fact]
     public async Task HealthReportsMissingPostgresConfiguration()
     {
-        await using var app = factory.WithWebHostBuilder(builder => builder.ConfigureAppConfiguration((_, config) =>
-            config.AddInMemoryCollection(new Dictionary<string, string?> { ["ConnectionStrings:Postgres"] = "" })));
-        using var client = app.CreateClient();
+        using var client = factory.CreateClient();
+        var worker = Assert.Single(factory.Services.GetServices<IHostedService>().OfType<GenerationWorker>());
+        await worker.ExecuteTask!.WaitAsync(TimeSpan.FromSeconds(5));
         using var response = await client.GetAsync("/health");
 
         Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
