@@ -39,4 +39,4 @@ Imports go `app -> pages -> features -> shared`. A feature never imports another
 - `npm run api:generate` (backend must be running)
 - `npm run format`, `npm run format:check`
 
-`api:generate` читает `http://localhost:5174/openapi/v1.json` и обновляет `src/shared/api/schema.d.ts`. Обновлённый файл хранится в репозитории, чтобы сборка frontend работала без запущенного API. Клиент отправляет запросы под префиксом `/api`, который Vite и Nginx убирают при передаче в API.
+`api:generate` reads `http://localhost:5174/openapi/v1.json` and updates `src/shared/api/schema.d.ts`. This updated file is kept in the repository so that the frontend build can function even when the API is not running. The client sends requests with an `/api` prefix, which both Vite and Nginx strip away before forwarding the requests to the API.

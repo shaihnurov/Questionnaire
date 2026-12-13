@@ -12,14 +12,14 @@ Two areas with separate layouts: **Editor** (`/editor/...`) and **Play** (`/play
 | `/play/:quizId` | start the quiz. With `?attemptId=…`, show one question at a time, progress, score, streak, difficulty and feedback after each answer |
 | `/play/attempts/:id` | score, rank, best streak, adaptation card linked to the log when an event exists, per-question review with source links, Play again and Other quizzes |
 
-Интерфейс и ошибки отображаются на английском. Опрос активного задания идёт каждые две секунды. После обновления страницы состояние восстанавливается из latestGenerationJob.
+The interface and error messages are displayed in English. The status of an active task is polled every two seconds. Upon page refresh, the state is restored from `latestGenerationJob`.
 
-Если у темы есть квизы и нет задания генерации, рядом со списком квизов карточка генерации показывает «Demo quizzes loaded from the bundled seed».
+If a topic contains quizzes but no generation task is present, the generation card next to the quiz list displays: "Demo quizzes loaded from the bundled seed."
 
-В Mixed Challenge по два вопроса каждой механики и каждого уровня сложности.
+A "Mixed Challenge" includes two questions for each mechanic and each difficulty level.
 
-Rules: topics, sources, media, questions and results must be visually distinct.
-Broken image: placeholder, message, Retry.
+Rules: topics, sources, media, questions, and results must be visually distinct.
+Broken image: displays a placeholder, an error message, and a "Retry" option.
 
-Игровые запросы идут через same-origin `/api` с заголовком `X-Player-Id`. После обновления страницы интерфейс использует сохранённое состояние, чтобы показать текущий вопрос или итог.
-При конфликте ответа или раскрытия интерфейс запрашивает актуальное состояние попытки и сообщает, что вопрос уже обработан в другой вкладке.
+Game-related requests are sent via a same-origin `/api` endpoint, including an `X-Player-Id` header. After a page refresh, the interface uses the saved state to display the current question or the final results.
+In the event of a conflict—such as when an answer is submitted or a reveal is triggered—the interface fetches the current state of the attempt and notifies the user that the question has already been processed in another browser tab.

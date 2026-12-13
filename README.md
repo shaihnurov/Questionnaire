@@ -90,7 +90,7 @@ npm run dev
 
 - **Wikipedia Featured Feed.** Из `https://en.wikipedia.org/api/rest_v1/feed/featured/{yyyy}/{mm}/{dd}` читается раздел `mostread` с местом, суточными просмотрами и историей просмотров. Если рейтинг пуст, приложение проверяет до трёх предыдущих дней.
 - **MediaWiki Action API.** Через `https://en.wikipedia.org/w/api.php` приложение запрашивает по ID статьи `extracts`, `info` и `images`. Для файлов запрашивает `imageinfo` с URL, MIME-типом, размерами, описанием, авторством и данными лицензии. Снимок хранит очищенные абзацы, дату загрузки, постоянную ссылку на ревизию и атрибуцию выбранных изображений.
-- **Лицензии.** Текст статьи используется на условиях CC BY-SA 4.0. Для каждого изображения интерфейс показывает автора, лицензию и страницу файла. В выборку допускаются CC BY, CC BY-SA, CC0 и общественное достояние. [Условия Wikimedia](https://foundation.wikimedia.org/wiki/Policy:Terms_of_Use#7._Licensing_of_Content)
+- **Лицензии.** Текст статьи используется на условиях CC BY-SA 4.0. Для каждого изображения интерфейс показывает автора, лицензию и страницу файла. В выборку допускаются CC BY, CC BY-SA, CC0 и общественное достояние. [Условия Wikimedia](https://foundation.wikimedia.org/wiki/Policy:Terms_of_Use#7._Licensing_of_Content). Вопросы и доказательства производны от текста статьи и распространяются на тех же условиях (CC BY-SA 4.0), включая файл demo-topic.json
 - **User-Agent.** Для сетевых запросов Wikipedia задайте `Wikipedia__UserAgent` в окружении API или в `.env` для Compose. Укажите название приложения, версию и действующий контакт проекта. Адрес в JSON-шаблоне служит примером. При сетевой ошибке обновление рейтинга можно повторить через **Retry**. Данные демотемы уже входят в приложение.
 - **Демонабор.** [`backend/seed/demo-topic.json`](backend/seed/demo-topic.json) содержит снимок темы и пять проверенных редактором викторин. `DemoSeed__Enabled` по умолчанию равен `true`. Импорт добавляет отсутствующую демотему и сохраняет редакторские правки при повторных запусках. Изображения загружаются браузером по исходным URL.
 
@@ -153,20 +153,24 @@ npm run dev
 
 ## 9. Скриншоты
 
-[Список кадров](docs/screenshots/README.md). PNG-файлы пока отсутствуют.
+[Список кадров](docs/screenshots/README.md).
 
 ![Список популярных тем](docs/screenshots/01-topics.png)
 ![Материалы темы](docs/screenshots/02-topic-materials.png)
+![Материалы темы](docs/screenshots/02-topic-materials_2.png)
 ![Ход генерации](docs/screenshots/03-generation-progress.png)
+![Ход генерации](docs/screenshots/03-generation-progress_2.png)
 ![Викторина в редакторе](docs/screenshots/04-editor-quiz.png)
-![Подсветка цитаты в источнике](docs/screenshots/05-editor-source-highlight.png)
-![Конфликт версий в редакторе](docs/screenshots/06-editor-conflict.png)
-![Вопрос в игровой попытке](docs/screenshots/07-play-question.png)
-![Раскрытие изображения](docs/screenshots/08-play-image-reveal.png)
-![Результат попытки](docs/screenshots/09-result.png)
-![Журнал адаптации](docs/screenshots/10-adaptation.png)
-![Игра на мобильном экране](docs/screenshots/11-mobile-play.png)
-![Редактор на мобильном экране](docs/screenshots/12-mobile-editor.png)
+![Вопрос в игровой попытке](docs/screenshots/05-play-question.png)
+![Вопрос в игровой попытке](docs/screenshots/05-play-question_2.png)
+![Раскрытие изображения](docs/screenshots/06-play-image-reveal.png)
+![Раскрытие изображения](docs/screenshots/06-play-image-reveal_2.png)
+![Подсветка цитаты в источнике](docs/screenshots/11-editor-source-highlight.png)
+![Ошибка генерации](docs/screenshots/12-generation_error.png)
+![Результат попытки](docs/screenshots/07-result.png)
+![Журнал адаптации](docs/screenshots/08-adaptation.png)
+![Игра на мобильном экране](docs/screenshots/09-mobile-play.png)
+![Редактор на мобильном экране](docs/screenshots/10-mobile-editor.png)
 
 ## 10. Тесты и команды
 
