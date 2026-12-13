@@ -1,7 +1,7 @@
 # Backend
 
 ## Stack
-.NET 10, ASP.NET Core Web API (controllers), EF Core + Npgsql, MediatR **12.x**, FluentValidation, Mapster, typed HttpClient + System.Text.Json, Serilog, OpenAPI, xUnit, Testcontainers.
+.NET 10, ASP.NET Core Web API (controllers), EF Core + Npgsql, MediatR **12.x**, FluentValidation, typed HttpClient + System.Text.Json, Serilog, OpenAPI, xUnit, Testcontainers.
 Do not use FluentAssertions 8+.
 
 ## Projects (`backend/src`, names `QuizFactory.*`)
@@ -85,27 +85,26 @@ From the `backend/` directory, run `dotnet run --project src/QuizFactory.Api`. T
 - Для загрузки тем из Wikipedia задайте `Wikipedia__UserAgent` в окружении API или в `.env` для Compose.
   Укажите название приложения, версию и актуальный контакт проекта. Список и существующие снимки доступны без этой настройки.
 
-## API генерации
+## Generation API
 
-- `GET /generation/status` возвращает `isConfigured` и причину недоступности.
-- `POST /topics/{id}/generate` и `POST /jobs/{id}/retry` возвращают 202, `jobId` и Location. Повтор сохраняет идентификатор.
-- `GET /jobs/{id}` и `latestGenerationJob` в деталях темы возвращают состояние, этап, `error`, `completedQuizzes`, `totalQuizzes`, ссылки `quizzes` во всех состояниях и `failedQuizzes` с типами и причинами отказа. Причина содержит `code`, `message` и номер вопроса `slot`, если он применим. Счётчик `completedQuizzes` учитывает ранее сохранённые квизы и полученные основные ответы текущей попытки.
-- Ошибки постановки в очередь возвращаются как ProblemDetails. При конфликте активного задания ответ содержит его `jobId`. Нет модели — 503, недостаточно материалов — 422, конфликт состояния — 409, неизвестная тема или задание — 404.
-- Клиент использует Chat Completions и строгую JSON Schema. Только при явном отказе в поддержке схемы клиент повторяет запрос со схемой в инструкции. В этом режиме разрешены внешний блок Markdown и ведущий блок рассуждений. Проверка полей одинакова в обоих режимах.
+- `GET /generation/status` returns `isConfigured` and the reason for unavailability.
+- `POST /topics/{id}/generate` and `POST /jobs/{id}/retry` return a 202 status code, `jobId`, and a Location header. A retry preserves the ID.
+- `GET /jobs/{id}` and `latestGenerationJob` in the topic details return the status, stage, `error`, `completedQuizzes`, `totalQuizzes`, links to `quizzes` in all states, and `failedQuizzes` with failure types and reasons. The reason includes `code`, `message`, and the question number `slot`, if applicable. The `completedQuizzes` counter takes into account previously saved quizzes and the main answers received for the current attempt.
+- Queuing errors are returned as `ProblemDetails`. In the event of a conflict with an active task, the response contains its `jobId`. No model—503, insufficient materials—422, state conflict—409, unknown topic or task—404.
+- The client uses Chat Completions and a strict JSON Schema. Only if support for the schema is explicitly denied does the client repeat the request with the schema specified in the instructions. In this mode, an external Markdown block and a lead reasoning block are allowed. Field validation is the same in both modes.
 
-## API редактора викторин
+## Quiz Editor API
 
-- `GET /topics/{id}` возвращает список всех викторин темы в `quizzes`. `GET /quizzes/{id}` возвращает статус, версию, исходную ревизию и все вопросы с правильными ответами, фрагментами, доказательствами и атрибуцией изображений.
-- `PUT /quizzes/{id}/questions/{questionId}` принимает `version`, `text` и `options` с полями `text` и `isCorrect`. `POST /quizzes/{id}/questions/{questionId}/disable`, `POST /quizzes/{id}/questions/{questionId}/enable` и `POST /quizzes/{id}/ready` принимают `version`. Успешный ответ каждой команды содержит `id`, `status` и актуальную `version`.
-- При устаревшей версии возвращается `409 quiz_version_conflict`. При отказе в готовности из-за количества вопросов возвращается `422 insufficient_enabled_questions` с полями `requiredEnabledQuestions` и `enabledQuestions`.
+- `GET /topics/{id}` returns a list of all quizzes for the topic in `quizzes`. `GET /quizzes/{id}` returns the status, version, source revision, and all questions along with their correct answers, snippets, proofs, and image attribution.
+- `PUT /quizzes/{id}/questions/{questionId}` accepts `version`, `text`, and `options`, with `text` and `isCorrect` fields. `POST /quizzes/{id}/questions/{questionId}/disable`, `POST /quizzes/{id}/questions/{questionId}/enable`, and `POST /quizzes/{id}/ready` accept `version`. A successful response to each command contains `id`, `status`, and the current `version`.
+- If the version is out of date, a `409 quiz_version_conflict` response is returned. If readiness is denied due to the number of questions, a `422 insufficient_enabled_questions` response is returned with the `requiredEnabledQuestions` and `enabledQuestions` fields.
 
-## Игровой API
+## Game API
 
-- Все игровые запросы требуют непустой GUID в `X-Player-Id`. Некорректный заголовок возвращает `400 invalid_player_id`. Чужая и неизвестная попытка возвращают `404 attempt_not_found`.
-- `GET /play/quizzes` возвращает квизы в статусе `ReadyForPublication`, название темы и число включённых вопросов. `POST /play/quizzes/{id}/attempts` создаёт попытку с первым вопросом, возвращает `201` и ссылку на состояние в `Location`.
-- `GET /attempts/{id}` возвращает прогресс, счёт, серию и текущий вопрос без ключа ответа, доказательства и атрибуции изображения. `POST /attempts/{id}/reveal` принимает `questionId` и `expectedRevealCount`. Сервер хранит максимум два раскрытия для неотвеченного Image Reveal.
-- `POST /attempts/{id}/answer` принимает `questionId` и `optionIndex` с нуля. Ответ содержит разбор и новое состояние. Ответ и раскрытие для вопроса вне текущей позиции возвращают `409 question_not_current` без изменения попытки. Несовпадение счётчика раскрытий для текущего вопроса возвращает `409 reveal_conflict`.
-- `GET /attempts/{id}/result` возвращает счёт, максимум, лучшую серию и разбор снимка. До завершения возвращается `409 result_not_ready`. Редакторские правки входят в новые попытки после повторной публикации. Начатые попытки сохраняют свой пул.
-- `GET /adaptation` и `DELETE /adaptation` требуют тот же `X-Player-Id` и возвращают `startingDifficulty`, `rules` и `events`. GET возвращает до 50 свежих событий. DELETE восстанавливает начальное значение и очищает журнал игрока за одну транзакцию.
-- Последний ответ, признак обработки попытки, состояние адаптации и событие сохраняются вместе. После одного повтора при конфликте адаптации API возвращает `409 adaptation_version_conflict`. Поле `adaptation` в результате содержит переход и причину из журнала игрока либо `null`, если события нет.
-- Миграция `CompletePlayerAdaptation` очищает прежние события адаптации и возвращает стартовую сложность существующих игроков к 2.
+- All game requests require a non-empty GUID in the `X-Player-Id` header. An invalid header results in a `400 invalid_player_id` error. Attempts that do not belong to the user or do not exist result in a `404 attempt_not_found` error.
+- `GET /play/quizzes` returns quizzes with a status of `ReadyForPublication`, including the topic title and the number of questions contained. `POST /play/quizzes/{id}/attempts` creates an attempt, provides the first question, and returns a `201` status code along with a link to the attempt state in the `Location` header.
+- `GET /attempts/{id}` returns the current progress, score, streak, and the active question—excluding the answer key, supporting evidence, and image attribution. `POST /attempts/{id}/reveal` accepts a `questionId` and an `expectedRevealCount`. The server stores a maximum of two reveals for an unanswered "Image Reveal" question.
+- `POST /attempts/{id}/answer` accepts a `questionId` and a zero-based `optionIndex`. The response includes an explanation and the updated state. Submitting an answer or a reveal for a question that is not the current one results in a `409 question_not_current` error, with no changes made to the attempt. A mismatch in the reveal count for the current question results in a `409 reveal_conflict` error.
+- `GET /attempts/{id}/result` returns the score, maximum possible score, best streak, and a breakdown of the session. If the game is not yet complete, it returns a `409 result_not_ready` error. Editorial changes are reflected in new attempts created after a quiz is republished; existing, in-progress attempts retain their original question pool.
+- `GET /adaptation` and `DELETE /adaptation` require the same `X-Player-Id` header and return the `startingDifficulty`, `rules`, and `events`. The `GET` request returns up to 50 recent events. The `DELETE` request resets the difficulty to its initial value and clears the player's event log in a single transaction. - The latest response, the indicator that an attempt has been processed, the adaptation state, and the event are all saved together. In the event of an adaptation conflict, the API returns a `409 adaptation_version_conflict` status after one retry. The `adaptation` field in the response contains the transition and the reason—derived from the player's log—or `null` if no event exists.
+- The `CompletePlayerAdaptation` migration clears legacy adaptation events and resets the starting difficulty for existing players to 2.
