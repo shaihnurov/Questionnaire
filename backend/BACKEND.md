@@ -81,6 +81,7 @@ From the `backend/` directory, run `dotnet run --project src/QuizFactory.Api`. T
 - If the connection string is empty, the API skips migrations and returns `503 Unhealthy` on `/health`.
 - PostgreSQL integration tests run `postgres:18-alpine` via Testcontainers. `dotnet test` requires access to the Docker Engine.
 - `/openapi/v1.json` publishes the schema for the frontend type generator.
+- Swagger UI at `/swagger/index.html` uses the same schema. The web proxy serves it at `/api/swagger/index.html`.
 - `appsettings.example.json` shows the configuration structure. The logging level can be set using the `Serilog__MinimumLevel__Default` variable.
 - Для загрузки тем из Wikipedia задайте `Wikipedia__UserAgent` в окружении API или в `.env` для Compose.
   Укажите название приложения, версию и актуальный контакт проекта. Список и существующие снимки доступны без этой настройки.

@@ -55,6 +55,7 @@ public class ApiScaffoldTests(TestApiFactory factory) : IClassFixture<TestApiFac
         var document = await client.GetFromJsonAsync<JsonElement>("/openapi/v1.json");
 
         Assert.True(document.TryGetProperty("openapi", out _));
+        Assert.Equal("../", document.GetProperty("servers")[0].GetProperty("url").GetString());
         var paths = document.GetProperty("paths");
         Assert.True(paths.GetProperty("/quizzes/{id}").TryGetProperty("get", out _));
         var ready = paths.GetProperty("/quizzes/{id}/ready").GetProperty("post");
@@ -64,6 +65,22 @@ public class ApiScaffoldTests(TestApiFactory factory) : IClassFixture<TestApiFac
         var readiness = schemas.GetProperty("QuizReadinessProblemDetails").GetProperty("properties");
         Assert.True(readiness.TryGetProperty("requiredEnabledQuestions", out _));
         Assert.True(readiness.TryGetProperty("enabledQuestions", out _));
+    }
+
+    /// <summary>
+    /// Открывает Swagger UI в окружении Compose и использует общую схему OpenAPI
+    /// </summary>
+    [Fact]
+    public async Task SwaggerUiUsesRelativeOpenApiDocumentInProduction()
+    {
+        await using var app = factory.WithWebHostBuilder(builder => builder.UseEnvironment("Production"));
+        using var client = app.CreateClient();
+
+        var index = await client.GetStringAsync("/swagger/index.html");
+        Assert.Contains("Swagger UI", index);
+        Assert.Contains("src=\"index.js\"", index);
+        var initializer = await client.GetStringAsync("/swagger/index.js");
+        Assert.Contains("../openapi/v1.json", initializer);
     }
 
     /// <summary>

@@ -11,15 +11,8 @@ var builder = WebApplication.CreateBuilder(exportDemo ? [] : args);
 
 builder.Services.AddSerilog((services, logger) => logger.ReadFrom.Configuration(builder.Configuration).ReadFrom.Services(services).Enrich.FromLogContext().WriteTo.Console());
 builder.Services.AddDomain().AddApplication().AddPersistence(builder.Configuration).AddInfrastructure().AddApi();
-builder.Services.AddSwaggerGen();
 
 var app = builder.Build();
-
-if (app.Environment.IsDevelopment())
-{
-    app.UseSwagger();
-    app.UseSwaggerUI();
-}
 
 if (exportDemo)
 {
@@ -50,6 +43,7 @@ if (!string.IsNullOrWhiteSpace(app.Configuration.GetConnectionString("Postgres")
 app.UseSerilogRequestLogging();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
+app.UseSwaggerUI(options => options.SwaggerEndpoint("../openapi/v1.json", "QuizFactory API v1"));
 
 app.MapControllers();
 app.MapOpenApi();

@@ -42,13 +42,21 @@ internal static class DependencyInjection
                 return response;
             };
         });
-        services.AddOpenApi(options => options.AddOperationTransformer((operation, _, _) =>
+        services.AddOpenApi(options =>
         {
-            var header = operation.Parameters?.FirstOrDefault(parameter => parameter.Name == PlayerHeader.Name);
-            if (header is Microsoft.OpenApi.OpenApiParameter parameter)
-                parameter.Required = true;
-            return Task.CompletedTask;
-        }));
+            options.AddDocumentTransformer((document, _, _) =>
+            {
+                document.Servers = [new() { Url = "../" }];
+                return Task.CompletedTask;
+            });
+            options.AddOperationTransformer((operation, _, _) =>
+            {
+                var header = operation.Parameters?.FirstOrDefault(parameter => parameter.Name == PlayerHeader.Name);
+                if (header is Microsoft.OpenApi.OpenApiParameter parameter)
+                    parameter.Required = true;
+                return Task.CompletedTask;
+            });
+        });
         services.AddExceptionHandler<QueueExceptionHandler>();
         services.AddExceptionHandler<QuizEditorExceptionHandler>();
         services.AddExceptionHandler<PlayExceptionHandler>();
