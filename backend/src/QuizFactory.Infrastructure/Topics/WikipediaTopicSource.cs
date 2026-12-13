@@ -4,6 +4,7 @@ using System.Net.Http.Headers;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using QuizFactory.Application.Common.Interfaces;
+using QuizFactory.Application.Exceptions;
 using QuizFactory.Application.Features.Topics;
 using QuizFactory.Domain.Entities;
 using QuizFactory.Domain.ValueObjects;

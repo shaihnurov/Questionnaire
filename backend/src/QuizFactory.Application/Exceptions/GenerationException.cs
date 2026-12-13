@@ -1,4 +1,4 @@
-namespace QuizFactory.Application.Features.Generation;
+namespace QuizFactory.Application.Exceptions;
 
 /// <summary>
 /// Безопасное сообщение об ошибке генерации

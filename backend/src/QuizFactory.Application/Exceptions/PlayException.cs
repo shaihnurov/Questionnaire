@@ -1,4 +1,4 @@
-namespace QuizFactory.Application.Features.Play;
+namespace QuizFactory.Application.Exceptions;
 
 /// <summary>
 /// Ошибка игрового сценария с программным кодом

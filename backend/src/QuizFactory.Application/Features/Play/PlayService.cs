@@ -1,5 +1,6 @@
 using QuizFactory.Application.Common.Interfaces;
 using QuizFactory.Application.Common.Interfaces.Repositories;
+using QuizFactory.Application.Exceptions;
 using QuizFactory.Domain.Entities;
 using QuizFactory.Domain.Enums;
 
@@ -27,9 +28,11 @@ internal sealed class PlayService(IAttemptRepository attempts, IQuizRepository q
 
         var source = await quizzes.GetSourceSnapshotAsync(quiz.TopicId, quiz.SourceSnapshotId, token)
             ?? throw new InvalidOperationException("The original quiz snapshot is missing.");
+
         var attempt = new Attempt(playerId, quiz, source, await startingDifficulty.GetAsync(playerId, token));
         var first = attempt.ServeNext();
         attempts.Add(attempt);
+
         await SaveAsync(attempt, first.QuestionId, token);
         return PlayMapping.State(attempt);
     }
@@ -58,6 +61,7 @@ internal sealed class PlayService(IAttemptRepository attempts, IQuizRepository q
         {
             throw new PlayException(409, "reveal_unavailable", error.Message);
         }
+
         await SaveAsync(attempt, questionId, token);
         return PlayMapping.State(attempt);
     }

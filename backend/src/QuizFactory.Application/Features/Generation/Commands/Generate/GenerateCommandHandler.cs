@@ -10,7 +10,5 @@ internal sealed class GenerateCommandHandler(GenerationQueue queue) : IRequestHa
 {
     /// <inheritdoc/>
     public async Task<QueuedJobDto> Handle(GenerateCommand request, CancellationToken token)
-    {
-        return await queue.EnqueueAsync(new GenerationJob(request.Id), false, token);
-    }
+        => await queue.EnqueueAsync(new GenerationJob(request.Id), false, token);
 }

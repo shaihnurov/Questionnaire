@@ -11,8 +11,10 @@ internal sealed class SetQuizQuestionEnabledHandler(QuizEditor editor) : IReques
     public async Task<QuizMutationDto> Handle(SetQuizQuestionEnabledCommand request, CancellationToken cancellationToken)
     {
         var quiz = await editor.LoadAsync(request.Id, request.Version, cancellationToken);
+
         QuizEditor.GetQuestion(quiz, request.QuestionId);
         quiz.SetQuestionEnabled(request.QuestionId, request.IsEnabled);
+
         return await editor.SaveAsync(quiz, cancellationToken);
     }
 }

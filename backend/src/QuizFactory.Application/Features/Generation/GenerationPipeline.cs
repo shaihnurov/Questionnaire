@@ -1,5 +1,6 @@
 using QuizFactory.Application.Common.Interfaces;
 using QuizFactory.Application.Common.Interfaces.Repositories;
+using QuizFactory.Application.Exceptions;
 using QuizFactory.Domain.Entities;
 using QuizFactory.Domain.Enums;
 using QuizFactory.Domain.ValueObjects;
@@ -19,33 +20,42 @@ public sealed class GenerationPipeline(ITopicRepository topics, IQuizRepository 
     {
         var saved = await quizzes.GetByGenerationJobAsync(job.Id, token);
         job.Start(saved.Count);
+
         await unit.SaveChangesAsync(token);
+
         var topic = await topics.GetAsync(job.TopicId, token) ?? throw new GenerationException("Topic not found.");
         var source = GenerationQueue.SelectSource(topic, saved) ?? throw new GenerationException("No topic snapshot available.");
         var missing = Enum.GetValues<QuizKind>().Except(saved.Select(quiz => quiz.Kind)).ToArray();
+
         if (missing.Length == 0)
         {
             job.Complete(source, saved);
             await unit.SaveChangesAsync(token);
             return;
         }
+
         if (!status.IsConfigured)
             throw new GenerationException(status.Reason!);
+
         if (requirements.GetIneligibilityReason(source) is string reason)
             throw new GenerationException(reason);
+
         var contexts = missing.Select(kind => QuizContext.Create(source, kind, options.MaxSourceChars, random)).ToArray();
         job.SourcesFetched(source);
+
         await unit.SaveChangesAsync(token);
 
         var responses = new Dictionary<QuizKind, ModelResponse>();
         var accepted = saved.SelectMany(quiz => quiz.Questions.Select(question =>
             new AcceptedQuestion(quiz.Kind, question.Position + 1, question.Content.Mechanic, question.Content.Text))).ToList();
+
         foreach (var context in contexts)
         {
             responses[context.Kind] = await RequestAsync(QuestionPrompt.Build(topic.Title, options.Language, context, [], []), token);
             job.RecordQuiz();
             await unit.SaveChangesAsync(token);
         }
+
         job.Generated();
         await unit.SaveChangesAsync(token);
 
@@ -85,6 +95,7 @@ public sealed class GenerationPipeline(ITopicRepository topics, IQuizRepository 
         var failures = rejected.Select(pair => new FailedQuiz(pair.Key,
             [.. pair.Value.Errors.OrderBy(item => item.Key).Select(item => new QuizFailureReason(item.Value.Code, item.Value.Message, item.Key))])).ToList();
         job.Validated();
+
         await unit.SaveChangesAsync(token);
 
         foreach (var draft in drafts.Values.Where(draft => draft.Errors.Count == 0))
@@ -93,8 +104,10 @@ public sealed class GenerationPipeline(ITopicRepository topics, IQuizRepository 
             if (!await quizzes.TrySaveGeneratedAsync(quiz, token))
                 failures.Add(new(quiz.Kind, [new("save_failed", "The quiz could not be saved. Please retry.")]));
         }
+
         var persisted = await quizzes.GetByGenerationJobAsync(job.Id, token);
         var persistedKinds = persisted.Select(quiz => quiz.Kind).ToHashSet();
+
         if (persistedKinds.Count == Enum.GetValues<QuizKind>().Length)
             job.Complete(source, persisted);
         else
@@ -102,6 +115,7 @@ public sealed class GenerationPipeline(ITopicRepository topics, IQuizRepository 
             var outstanding = failures.Where(failure => !persistedKinds.Contains(failure.Kind)).OrderBy(failure => failure.Kind).ToArray();
             job.FailQuizzes([.. outstanding], outstanding.Any(failure => failure.Reasons.Any(reason => reason.Code == "save_failed")));
         }
+
         await unit.SaveChangesAsync(token);
 
         void ReportValidation(QuizKind kind, int round, QuizDraft draft, int repairs)
@@ -117,10 +131,12 @@ public sealed class GenerationPipeline(ITopicRepository topics, IQuizRepository 
     private async Task<ModelResponse> RequestAsync(QuestionRequest request, CancellationToken token)
     {
         var response = await generator.GenerateAsync(request, token);
+
         if (response.FinishReason == "length")
             throw new GenerationException("The model reached the output token limit. Increase Llm__MaxTokens or use a non-reasoning model.");
         if (response.FinishReason != "stop" || string.IsNullOrWhiteSpace(response.Content))
             throw new GenerationException("The model did not return a complete response.");
+
         return response;
     }
 }

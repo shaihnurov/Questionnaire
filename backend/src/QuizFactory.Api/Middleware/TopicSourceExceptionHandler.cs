@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
-using QuizFactory.Application.Features.Topics;
+using QuizFactory.Application.Exceptions;
 
 namespace QuizFactory.Api.Middleware;
 

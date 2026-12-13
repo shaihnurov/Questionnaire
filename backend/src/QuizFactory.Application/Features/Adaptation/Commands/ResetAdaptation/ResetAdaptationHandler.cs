@@ -1,6 +1,7 @@
 using MediatR;
 using QuizFactory.Application.Common.Interfaces.Repositories;
-using QuizFactory.Application.Features.Play;
+using QuizFactory.Application.Exceptions;
+using QuizFactory.Domain.Enums;
 
 namespace QuizFactory.Application.Features.Adaptation.Commands.ResetAdaptation;
 

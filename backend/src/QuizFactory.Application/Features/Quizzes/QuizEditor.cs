@@ -1,4 +1,5 @@
 using QuizFactory.Application.Common.Interfaces.Repositories;
+using QuizFactory.Application.Exceptions;
 using QuizFactory.Domain.Entities;
 
 namespace QuizFactory.Application.Features.Quizzes;

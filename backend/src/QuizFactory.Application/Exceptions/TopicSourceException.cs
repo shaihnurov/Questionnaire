@@ -1,4 +1,4 @@
-namespace QuizFactory.Application.Features.Topics;
+namespace QuizFactory.Application.Exceptions;
 
 /// <summary>
 /// Источник тем временно недоступен или вернул неполные данные

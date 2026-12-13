@@ -3,6 +3,7 @@ using Npgsql;
 using QuizFactory.Application.Common.Interfaces.Repositories;
 using QuizFactory.Application.Features.Adaptation;
 using QuizFactory.Domain.Entities;
+using QuizFactory.Domain.Enums;
 using QuizFactory.Persistence.Context;
 
 namespace QuizFactory.Persistence.Repositories;

@@ -1,4 +1,4 @@
-namespace QuizFactory.Application.Features.Quizzes;
+namespace QuizFactory.Application.Exceptions;
 
 /// <summary>
 /// Ошибка операции редактора с кодом для клиента

@@ -1,4 +1,4 @@
-namespace QuizFactory.Application.Common.Interfaces.Repositories;
+namespace QuizFactory.Domain.Enums;
 
 /// <summary>
 /// Результат записи сброса или завершения попытки с адаптацией

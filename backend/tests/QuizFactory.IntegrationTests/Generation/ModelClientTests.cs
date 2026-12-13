@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using QuizFactory.Application.Exceptions;
 using QuizFactory.Application.Features.Generation;
 using QuizFactory.Infrastructure.Generation;
 

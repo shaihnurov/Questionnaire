@@ -17,6 +17,7 @@ internal static class PlayMapping
         var pending = attempt.Served.SingleOrDefault(item => item.AnswerIndex is null);
         var question = pending is null ? null : Question(pending, Snapshot(attempt, pending));
         var (answered, currentStreak, _) = Progress(attempt);
+
         return new AttemptStateDto(attempt.Id, attempt.QuizId, attempt.Score, currentStreak, answered, Attempt.QuestionLimit, attempt.IsCompleted, question);
     }
 
@@ -27,6 +28,7 @@ internal static class PlayMapping
     {
         var (chosen, correct) = Options(served, snapshot);
         var fragment = snapshot.Fragment;
+
         return new AnswerFeedbackDto(Question(served, snapshot), chosen == correct, chosen, correct, served.Points, snapshot.EvidenceQuote,
             new PlayFragmentDto(fragment.Id, fragment.Number, fragment.Text), sourceUrl, Attribution(snapshot.Image));
     }
@@ -43,6 +45,7 @@ internal static class PlayMapping
             return new AttemptReviewDto(served.QuestionId, served.Position, snapshot.Text, chosen, correct, chosen == correct, served.Points,
                 served.TargetDifficulty, served.ServedDifficulty, snapshot.EvidenceQuote, sourceUrl, Attribution(snapshot.Image));
         }).ToArray();
+
         return new AttemptResultDto(attempt.Id, attempt.QuizId, attempt.Score, attempt.GetMaximumScore(), Progress(attempt).BestStreak, questions, adaptation);
     }
 
@@ -60,6 +63,7 @@ internal static class PlayMapping
     {
         var chosen = served.AnswerIndex ?? throw new InvalidOperationException("An answered question is required.");
         var correct = Enumerable.Range(0, snapshot.Options.Length).Single(index => snapshot.Options[index].IsCorrect);
+
         return (new PlayOptionDto(chosen, snapshot.Options[chosen].Text), new PlayOptionDto(correct, snapshot.Options[correct].Text));
     }
 
@@ -80,6 +84,7 @@ internal static class PlayMapping
             current = Snapshot(attempt, served).Options[answerIndex].IsCorrect ? current + 1 : 0;
             best = Math.Max(best, current);
         }
+
         return (answered, current, best);
     }
 

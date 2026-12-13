@@ -1,5 +1,6 @@
 using QuizFactory.Application.Features.Adaptation;
 using QuizFactory.Domain.Entities;
+using QuizFactory.Domain.Enums;
 
 namespace QuizFactory.Application.Common.Interfaces.Repositories;
 

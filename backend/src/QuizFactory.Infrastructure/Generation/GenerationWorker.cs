@@ -4,6 +4,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using QuizFactory.Application.Common.Interfaces;
 using QuizFactory.Application.Common.Interfaces.Repositories;
+using QuizFactory.Application.Exceptions;
 using QuizFactory.Application.Features.Generation;
 using QuizFactory.Domain.Enums;
 

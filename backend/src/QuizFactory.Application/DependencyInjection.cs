@@ -21,13 +21,16 @@ public static class DependencyInjection
         services.AddScoped<Features.Quizzes.QuizEditor>();
         services.AddScoped<PlayService>();
         services.AddScoped<IStartingDifficultyProvider, PlayerStartingDifficultyProvider>();
+
         var assembly = typeof(DependencyInjection).Assembly;
+
         services.AddValidatorsFromAssembly(assembly, includeInternalTypes: true);
         services.AddMediatR(configuration =>
         {
             configuration.RegisterServicesFromAssembly(assembly);
             configuration.AddOpenBehavior(typeof(ValidationBehavior<,>));
         });
+
         return services;
     }
 }

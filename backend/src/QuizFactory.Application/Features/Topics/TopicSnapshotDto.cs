@@ -12,5 +12,5 @@ public sealed record TopicSnapshotDto(Guid Id, Uri Url, DateTimeOffset Retrieved
     /// Формирует представление снимка
     /// </summary>
     public static TopicSnapshotDto From(SourceSnapshot snapshot) =>
-        new(snapshot.Id, snapshot.Url, snapshot.RetrievedAt, snapshot.Fragments, snapshot.GetUsableImages().ToArray());
+        new(snapshot.Id, snapshot.Url, snapshot.RetrievedAt, snapshot.Fragments, [.. snapshot.GetUsableImages()]);
 }

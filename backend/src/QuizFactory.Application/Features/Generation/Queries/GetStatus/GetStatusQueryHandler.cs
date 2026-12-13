@@ -9,7 +9,5 @@ internal sealed class GetStatusQueryHandler(GenerationStatusDto status) : IReque
 {
     /// <inheritdoc/>
     public Task<GenerationStatusDto> Handle(GetStatusQuery request, CancellationToken token)
-    {
-        return Task.FromResult(status);
-    }
+        => Task.FromResult(status);
 }

@@ -1,5 +1,6 @@
 using MediatR;
 using QuizFactory.Application.Common.Interfaces.Repositories;
+using QuizFactory.Application.Exceptions;
 
 namespace QuizFactory.Application.Features.Generation.Commands.Retry;
 

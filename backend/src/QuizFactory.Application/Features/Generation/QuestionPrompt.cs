@@ -28,6 +28,7 @@ public static class QuestionPrompt
             QuizKind.DeepDive => "Test specific details, dates, causes and relationships.",
             _ => "Combine different question mechanics and difficulty levels."
         };
+
         var slots = context.Slots.Where(item => errors.Count == 0 || errors.ContainsKey(item.Slot));
         var reasons = errors.Select(pair => new { slot = pair.Key, reason = pair.Value.Message });
         var acceptedQuestions = accepted.Where(item => item.Kind == context.Kind).Select(item => new { item.Text });
@@ -37,6 +38,7 @@ public static class QuestionPrompt
             fragments = context.Fragments.Select(item => new { item.Number, item.Text }),
             images = context.Images.Select(item => new { item.Number, item.Image.Description, item.FragmentExcerpt })
         };
+
         var nonce = Guid.NewGuid().ToString("N");
         var user = $"""
             QUIZ_KIND: {context.Kind}

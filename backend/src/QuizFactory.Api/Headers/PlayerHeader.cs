@@ -1,3 +1,4 @@
+using QuizFactory.Application.Exceptions;
 using QuizFactory.Application.Features.Play;
 
 namespace QuizFactory.Api.Headers;
