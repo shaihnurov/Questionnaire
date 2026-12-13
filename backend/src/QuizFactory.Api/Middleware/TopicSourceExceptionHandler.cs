@@ -16,7 +16,9 @@ internal sealed class TopicSourceExceptionHandler(IProblemDetailsService problem
             return false;
 
         logger.LogWarning(exception, "Failed to retrieve Wikipedia data");
+
         httpContext.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+
         return await problems.TryWriteAsync(new ProblemDetailsContext
         {
             HttpContext = httpContext,

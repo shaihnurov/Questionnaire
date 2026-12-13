@@ -1,7 +1,7 @@
-using System.Text.Json.Serialization;
 using QuizFactory.Application.Features.Quizzes;
+using System.Text.Json.Serialization;
 
-namespace QuizFactory.Api.Controllers;
+namespace QuizFactory.Api.Request;
 
 /// <summary>
 /// Поля вопроса, которые редактор вправе заменить

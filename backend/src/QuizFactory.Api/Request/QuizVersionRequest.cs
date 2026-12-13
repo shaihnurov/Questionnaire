@@ -1,6 +1,6 @@
 using System.Text.Json.Serialization;
 
-namespace QuizFactory.Api.Controllers;
+namespace QuizFactory.Api.Request;
 
 /// <summary>
 /// Версия викторины, которую видел редактор

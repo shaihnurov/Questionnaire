@@ -1,6 +1,6 @@
 using QuizFactory.Application.Features.Play;
 
-namespace QuizFactory.Api.Controllers;
+namespace QuizFactory.Api.Headers;
 
 /// <summary>
 /// Заголовок с идентификатором анонимного игрока
@@ -16,6 +16,5 @@ internal static class PlayerHeader
     /// Проверяет формат идентификатора на границе API
     /// </summary>
     public static Guid Parse(string? value) => Guid.TryParse(value, out var playerId) && playerId != Guid.Empty
-        ? playerId
-        : throw new PlayException(400, "invalid_player_id", "X-Player-Id must contain a non-empty GUID.");
+        ? playerId : throw new PlayException(400, "invalid_player_id", "X-Player-Id must contain a non-empty GUID.");
 }

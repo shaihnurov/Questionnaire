@@ -1,7 +1,7 @@
-using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Mvc;
+using System.ComponentModel.DataAnnotations;
 
-namespace QuizFactory.Api.Controllers;
+namespace QuizFactory.Api.Errors;
 
 /// <summary>
 /// Отказ в публикации с текущим и требуемым числом включённых вопросов

@@ -1,5 +1,6 @@
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
+using QuizFactory.Api.Headers;
 using QuizFactory.Application.Features.Adaptation;
 using QuizFactory.Application.Features.Adaptation.Commands.ResetAdaptation;
 using QuizFactory.Application.Features.Adaptation.Queries.GetAdaptation;

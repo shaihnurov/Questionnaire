@@ -1,5 +1,6 @@
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
+using QuizFactory.Api.Headers;
 using QuizFactory.Application.Features.Play;
 using QuizFactory.Application.Features.Play.Commands.StartAttempt;
 using QuizFactory.Application.Features.Play.Queries.ListPlayQuizzes;

@@ -1,6 +1,6 @@
 using Microsoft.AspNetCore.Diagnostics;
 using Microsoft.AspNetCore.Mvc;
-using QuizFactory.Api.Controllers;
+using QuizFactory.Api.Errors;
 using QuizFactory.Application.Features.Quizzes;
 using QuizFactory.Domain.Exceptions;
 
@@ -26,6 +26,7 @@ internal sealed class QuizEditorExceptionHandler(IProblemDetailsService problems
             },
             _ => null
         };
+
         if (problem is null)
             return false;
 

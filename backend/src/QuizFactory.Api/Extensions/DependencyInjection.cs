@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Controllers;
-using QuizFactory.Api.Controllers;
+using QuizFactory.Api.Errors;
+using QuizFactory.Api.Headers;
 using QuizFactory.Api.Middleware;
 using QuizFactory.Application.Common.Interfaces;
 using QuizFactory.Domain.ValueObjects;
@@ -20,6 +21,7 @@ internal static class DependencyInjection
     {
         services.AddSingleton(TimeProvider.System);
         services.AddSingleton(provider => provider.GetRequiredService<IConfiguration>().GetSection("Generation").Get<GenerationRequirements>() ?? new GenerationRequirements());
+
         services.AddHttpClient<ITopicSource, WikipediaTopicSource>((provider, client) =>
         {
             client.BaseAddress = new Uri("https://en.wikipedia.org/");
@@ -29,7 +31,9 @@ internal static class DependencyInjection
             if (!string.IsNullOrWhiteSpace(userAgent))
                 client.DefaultRequestHeaders.UserAgent.TryParseAdd(userAgent);
         });
+
         services.AddControllers();
+
         services.Configure<ApiBehaviorOptions>(options =>
         {
             var createResponse = options.InvalidModelStateResponseFactory;
@@ -42,6 +46,7 @@ internal static class DependencyInjection
                 return response;
             };
         });
+
         services.AddOpenApi(options =>
         {
             options.AddDocumentTransformer((document, _, _) =>
@@ -57,6 +62,7 @@ internal static class DependencyInjection
                 return Task.CompletedTask;
             });
         });
+
         services.AddExceptionHandler<QueueExceptionHandler>();
         services.AddExceptionHandler<QuizEditorExceptionHandler>();
         services.AddExceptionHandler<PlayExceptionHandler>();

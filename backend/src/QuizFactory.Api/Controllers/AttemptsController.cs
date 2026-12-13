@@ -1,5 +1,7 @@
 using MediatR;
 using Microsoft.AspNetCore.Mvc;
+using QuizFactory.Api.Headers;
+using QuizFactory.Api.Request;
 using QuizFactory.Application.Features.Play;
 using QuizFactory.Application.Features.Play.Commands.AnswerAttemptQuestion;
 using QuizFactory.Application.Features.Play.Commands.RevealAttemptQuestion;
