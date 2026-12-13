@@ -17,6 +17,7 @@ public static class DependencyInjection
     /// </summary>
     public static IServiceCollection AddApplication(this IServiceCollection services)
     {
+        services.AddSingleton<Features.Generation.GenerationQueueSignal>();
         services.AddScoped<Features.Generation.GenerationQueue>();
         services.AddScoped<Features.Quizzes.QuizEditor>();
         services.AddScoped<PlayService>();

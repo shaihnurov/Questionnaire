@@ -9,6 +9,7 @@ FROM mcr.microsoft.com/dotnet/aspnet:10.0
 WORKDIR /app
 COPY --from=build /app .
 ENV ASPNETCORE_HTTP_PORTS=8080
+ENV Serilog__MinimumLevel__Override__Microsoft.EntityFrameworkCore.Database.Command=Warning
 EXPOSE 8080
 USER $APP_UID
 ENTRYPOINT ["dotnet", "QuizFactory.Api.dll"]

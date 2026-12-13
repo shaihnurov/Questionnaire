@@ -13,7 +13,8 @@ namespace QuizFactory.Infrastructure.Generation;
 /// <summary>
 /// Единственный обработчик очереди PostgreSQL
 /// </summary>
-public sealed class GenerationWorker(IServiceScopeFactory scopes, IConfiguration configuration, ILogger<GenerationWorker> logger) : BackgroundService
+public sealed class GenerationWorker(
+    IServiceScopeFactory scopes, IConfiguration configuration, GenerationQueueSignal signal, ILogger<GenerationWorker> logger) : BackgroundService
 {
     /// <inheritdoc/>
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -60,8 +61,10 @@ public sealed class GenerationWorker(IServiceScopeFactory scopes, IConfiguration
             {
                 logger.LogError("Could not process the generation queue. Retrying shortly.");
                 recover = true;
+                await Task.Delay(TimeSpan.FromSeconds(1), stoppingToken);
+                continue;
             }
-            await Task.Delay(TimeSpan.FromSeconds(1), stoppingToken);
+            await signal.WaitAsync(TimeSpan.FromSeconds(10), stoppingToken);
         }
     }
 

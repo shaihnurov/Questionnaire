@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using QuizFactory.Application.Common.Interfaces;
@@ -12,6 +13,8 @@ using QuizFactory.IntegrationTests.Persistence.Context;
 using QuizFactory.Persistence.Context;
 using QuizFactory.Tests.Domain;
 using System.Collections.Concurrent;
+using System.Data.Common;
+using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -24,10 +27,12 @@ namespace QuizFactory.IntegrationTests.Generation;
 public sealed class GenerationTests(PostgresFixture fixture) : IClassFixture<PostgresFixture>
 {
     /// <summary>
-    /// Выполняет задание со строкой подключения из конфигурации тестового хоста
+    /// Подхватывает задание после уведомления или резервной проверки с подключением тестового хоста
     /// </summary>
-    [Fact]
-    public async Task ProcessesJobWithConnectionStringFromTestHost()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ProcessesQueuedJobWithSignalOrFallback(bool notifyWorker)
     {
         var (topic, _) = StubGenerator.CreateTopic();
         await using (var scope = fixture.Services.CreateAsyncScope())
@@ -37,14 +42,36 @@ public sealed class GenerationTests(PostgresFixture fixture) : IClassFixture<Pos
             await db.SaveChangesAsync();
         }
 
+        var firstPoll = new FirstQueuePoll();
         await using var app = fixture.CreateFactory().WithWebHostBuilder(builder => builder.UseSetting("Generation:MinTextLength", "1")
             .UseSetting("Llm:BaseUrl", "http://localhost/v1").UseSetting("Llm:Model", "test")
-            .ConfigureServices(services => services.AddSingleton<IQuestionGenerator>(new StubGenerator()).AddSingleton(new Random(17))));
+            .ConfigureServices(services => services.AddSingleton<IQuestionGenerator>(new StubGenerator()).AddSingleton(new Random(17))
+                .AddDbContext<QuizFactoryDbContext>(options => options.AddInterceptors(firstPoll))));
         using var client = app.CreateClient();
-        using var response = await client.PostAsync($"/topics/{topic.Id}/generate", null);
-        Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
+        var idleSince = await firstPoll.Completed.Task.WaitAsync(TimeSpan.FromSeconds(15));
+        string path;
+        if (notifyWorker)
+        {
+            using var response = await client.PostAsync($"/topics/{topic.Id}/generate", null);
+            Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
+            path = response.Headers.Location!.ToString();
+        }
+        else
+        {
+            await using var scope = fixture.Services.CreateAsyncScope();
+            var db = scope.ServiceProvider.GetRequiredService<QuizFactoryDbContext>();
+            var queued = new GenerationJob(topic.Id);
+            db.Add(queued);
+            await db.SaveChangesAsync();
+            path = $"/jobs/{queued.Id}";
+        }
 
-        var job = await WaitAsync(client, response.Headers.Location!.ToString());
+        var job = await WaitAsync(client, path);
+        var elapsed = Stopwatch.GetElapsedTime(idleSince);
+        if (notifyWorker)
+            Assert.True(elapsed < TimeSpan.FromSeconds(8), $"Job processing after notification took {elapsed}.");
+        else
+            Assert.True(elapsed >= TimeSpan.FromSeconds(9), $"Fallback processed the job after only {elapsed}.");
         Assert.Equal("Completed", job.State);
         Assert.Equal(5, job.Quizzes.Length);
     }
@@ -401,6 +428,27 @@ public sealed class GenerationTests(PostgresFixture fixture) : IClassFixture<Pos
         db.Add(topic);
         await db.SaveChangesAsync();
         Assert.Equal(HttpStatusCode.ServiceUnavailable, (await client.PostAsync($"/topics/{topic.Id}/generate", null)).StatusCode);
+    }
+
+    /// <summary>
+    /// Фиксирует первый запрос обработчика, выполненный до постановки задания
+    /// </summary>
+    private sealed class FirstQueuePoll : DbCommandInterceptor
+    {
+        /// <summary>
+        /// Время завершения первого запроса к очереди
+        /// </summary>
+        public TaskCompletionSource<long> Completed { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        /// <inheritdoc/>
+        public override ValueTask<DbDataReader> ReaderExecutedAsync(DbCommand command, CommandExecutedEventData eventData, DbDataReader result,
+            CancellationToken cancellationToken = default)
+        {
+            if (command.CommandText.Contains("FROM \"GenerationJobs\"", StringComparison.Ordinal))
+                Completed.TrySetResult(Stopwatch.GetTimestamp());
+
+            return ValueTask.FromResult(result);
+        }
     }
 
     /// <summary>

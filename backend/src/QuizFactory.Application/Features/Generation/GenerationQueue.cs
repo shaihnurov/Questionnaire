@@ -10,7 +10,8 @@ namespace QuizFactory.Application.Features.Generation;
 /// Общие правила постановки задания и повторного запуска
 /// </summary>
 public sealed class GenerationQueue(
-    ITopicRepository topics, IGenerationJobRepository jobs, IQuizRepository quizzes, GenerationRequirements requirements, GenerationStatusDto status)
+    ITopicRepository topics, IGenerationJobRepository jobs, IQuizRepository quizzes,
+    GenerationRequirements requirements, GenerationStatusDto status, GenerationQueueSignal signal)
 {
     /// <summary>
     /// Проверяет условия и сохраняет задание с защитой от гонки запросов
@@ -46,6 +47,7 @@ public sealed class GenerationQueue(
             throw new QueueException(409, "job_not_retryable", "Job state changed. Refresh the topic.", stage);
         }
 
+        signal.Notify();
         return new QueuedJobDto(job.Id);
     }
 
