@@ -47,7 +47,6 @@ public sealed class LlmOptions
     /// </summary>
     public GenerationStatusDto Status => Uri.TryCreate(BaseUrl, UriKind.Absolute, out var uri) && uri.Scheme is "http" or "https" &&
         uri.UserInfo.Length == 0 && uri.Query.Length == 0 && uri.Fragment.Length == 0 && !string.IsNullOrWhiteSpace(Model) &&
-        ConnectTimeoutSeconds > 0 && TimeoutSeconds > 0 && MaxTokens > 0
-        ? new(true, null)
+        ConnectTimeoutSeconds > 0 && TimeoutSeconds > 0 && MaxTokens > 0 ? new(true, null)
         : new(false, "Configure Llm__BaseUrl and Llm__Model to enable quiz generation. Set Llm__ApiKey if required by your endpoint.");
 }

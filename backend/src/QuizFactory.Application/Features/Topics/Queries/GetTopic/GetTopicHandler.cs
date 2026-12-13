@@ -1,7 +1,7 @@
 using MediatR;
-using QuizFactory.Domain.ValueObjects;
 using QuizFactory.Application.Common.Interfaces;
 using QuizFactory.Application.Common.Interfaces.Repositories;
+using QuizFactory.Domain.ValueObjects;
 
 namespace QuizFactory.Application.Features.Topics.Queries.GetTopic;
 

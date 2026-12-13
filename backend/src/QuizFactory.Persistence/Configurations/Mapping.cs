@@ -1,9 +1,9 @@
-using System.Collections.Immutable;
-using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using QuizFactory.Domain.Entities;
+using System.Collections.Immutable;
+using System.Text.Json;
 
 namespace QuizFactory.Persistence.Configurations;
 

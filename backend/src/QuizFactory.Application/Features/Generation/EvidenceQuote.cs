@@ -1,5 +1,5 @@
-using System.Text;
 using QuizFactory.Domain.ValueObjects;
+using System.Text;
 
 namespace QuizFactory.Application.Features.Generation;
 

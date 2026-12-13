@@ -1,11 +1,11 @@
-using System.Data;
-using System.Text.Json;
-using System.Text.Json.Serialization;
 using Microsoft.EntityFrameworkCore;
 using QuizFactory.Domain.Entities;
 using QuizFactory.Domain.Enums;
 using QuizFactory.Persistence.Context;
 using QuizFactory.Persistence.Repositories;
+using System.Data;
+using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace QuizFactory.Persistence.Demo;
 

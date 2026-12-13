@@ -1,6 +1,6 @@
+using QuizFactory.Domain.Enums;
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using QuizFactory.Domain.Enums;
 
 namespace QuizFactory.Application.Features.Generation;
 

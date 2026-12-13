@@ -1,11 +1,6 @@
-using System.Collections.Concurrent;
-using System.Net;
-using System.Net.Http.Json;
-using System.Text.Json;
-using Microsoft.AspNetCore.Hosting;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Microsoft.EntityFrameworkCore;
 using QuizFactory.Application.Common.Interfaces;
 using QuizFactory.Application.Features.Generation;
 using QuizFactory.Application.Features.Topics;
@@ -16,6 +11,10 @@ using QuizFactory.Infrastructure.Generation;
 using QuizFactory.IntegrationTests.Persistence.Context;
 using QuizFactory.Persistence.Context;
 using QuizFactory.Tests.Domain;
+using System.Collections.Concurrent;
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
 
 namespace QuizFactory.IntegrationTests.Generation;
 

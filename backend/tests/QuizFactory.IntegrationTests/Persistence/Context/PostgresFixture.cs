@@ -1,9 +1,7 @@
-using Microsoft.Extensions.DependencyInjection;
-using QuizFactory.Infrastructure.Generation;
-using System.Net;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
+using QuizFactory.Infrastructure.Generation;
+using System.Net;
 using Testcontainers.PostgreSql;
 
 namespace QuizFactory.IntegrationTests.Persistence.Context;

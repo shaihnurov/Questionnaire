@@ -1,6 +1,3 @@
-using System.Net;
-using System.Net.Http.Json;
-using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -13,6 +10,9 @@ using QuizFactory.Domain.Entities;
 using QuizFactory.IntegrationTests.Persistence.Context;
 using QuizFactory.Persistence.Context;
 using QuizFactory.Tests.Domain;
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
 
 namespace QuizFactory.IntegrationTests.Api;
 

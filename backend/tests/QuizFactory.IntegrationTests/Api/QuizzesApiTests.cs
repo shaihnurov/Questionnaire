@@ -1,6 +1,3 @@
-using System.Net;
-using System.Net.Http.Json;
-using System.Text.Json;
 using Microsoft.Extensions.DependencyInjection;
 using QuizFactory.Application.Features.Quizzes;
 using QuizFactory.Application.Features.Topics;
@@ -9,6 +6,9 @@ using QuizFactory.Domain.Enums;
 using QuizFactory.IntegrationTests.Persistence.Context;
 using QuizFactory.Persistence.Context;
 using QuizFactory.Tests.Domain;
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
 
 namespace QuizFactory.IntegrationTests.Api;
 

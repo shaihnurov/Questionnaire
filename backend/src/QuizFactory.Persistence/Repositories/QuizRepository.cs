@@ -56,8 +56,16 @@ internal sealed class QuizRepository(QuizFactoryDbContext db, DbContextOptions<Q
                             join source in db.Set<SourceSnapshot>() on new { quiz.TopicId, Id = quiz.SourceSnapshotId } equals new { source.TopicId, source.Id }
                             select new
                             {
-                                quiz.Id, quiz.Kind, quiz.Status, quiz.Version, quiz.SourceSnapshotId, quiz.TopicId, topic.Title,
-                                source.Url, source.Fragments, source.Images,
+                                quiz.Id,
+                                quiz.Kind,
+                                quiz.Status,
+                                quiz.Version,
+                                quiz.SourceSnapshotId,
+                                quiz.TopicId,
+                                topic.Title,
+                                source.Url,
+                                source.Fragments,
+                                source.Images,
                                 Questions = quiz.Questions.OrderBy(question => question.Position)
                                     .Select(question => new { question.Id, question.Content, question.IsEnabled }).ToArray()
                             }).SingleOrDefaultAsync(cancellationToken);

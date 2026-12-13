@@ -1,7 +1,7 @@
-using System.Text.RegularExpressions;
 using QuizFactory.Domain.Enums;
 using QuizFactory.Domain.Exceptions;
 using QuizFactory.Domain.ValueObjects;
+using System.Text.RegularExpressions;
 
 namespace QuizFactory.Domain.Entities;
 

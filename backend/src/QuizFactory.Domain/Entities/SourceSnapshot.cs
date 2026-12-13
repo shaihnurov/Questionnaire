@@ -1,5 +1,5 @@
-using System.Collections.Immutable;
 using QuizFactory.Domain.ValueObjects;
+using System.Collections.Immutable;
 
 namespace QuizFactory.Domain.Entities;
 

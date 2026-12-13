@@ -1,10 +1,9 @@
-using System.Text.Json;
-using System.Text.Json.Nodes;
 using QuizFactory.Application.Features.Generation;
-using QuizFactory.Domain.Entities;
 using QuizFactory.Domain.Enums;
 using QuizFactory.Domain.ValueObjects;
 using QuizFactory.Tests.Domain;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace QuizFactory.IntegrationTests.Generation;
 

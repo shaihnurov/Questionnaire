@@ -1,7 +1,7 @@
-using System.Collections.Immutable;
 using QuizFactory.Domain.Entities;
 using QuizFactory.Domain.Enums;
 using QuizFactory.Domain.ValueObjects;
+using System.Collections.Immutable;
 
 namespace QuizFactory.Persistence.Demo;
 

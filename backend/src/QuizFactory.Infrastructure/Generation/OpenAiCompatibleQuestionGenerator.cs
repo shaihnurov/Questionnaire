@@ -1,9 +1,9 @@
-using System.Net.Http.Headers;
-using System.Net.Http.Json;
-using System.Text.Json;
 using QuizFactory.Application.Common.Interfaces;
 using QuizFactory.Application.Exceptions;
 using QuizFactory.Application.Features.Generation;
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Text.Json;
 
 namespace QuizFactory.Infrastructure.Generation;
 
@@ -17,8 +17,10 @@ public sealed class OpenAiCompatibleQuestionGenerator(HttpClient client, LlmOpti
     {
         if (!options.Status.IsConfigured)
             throw new GenerationException(options.Status.Reason!);
+
         var schema = true;
         var retried = false;
+
         while (true)
         {
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -28,13 +30,16 @@ public sealed class OpenAiCompatibleQuestionGenerator(HttpClient client, LlmOpti
                 using var message = CreateRequest(request, schema);
                 using var response = await client.SendAsync(message, timeout.Token);
                 var status = (int)response.StatusCode;
+
                 if (response.IsSuccessStatusCode)
                     return await ReadAsync(response, schema, timeout.Token);
+
                 if (schema && status is 400 or 422 or 501 && RejectsSchema(await response.Content.ReadAsStringAsync(timeout.Token)))
                 {
                     schema = false;
                     continue;
                 }
+
                 if (retried || (status != 429 && status < 500))
                     throw new GenerationException($"The model endpoint returned HTTP {status}.");
             }
@@ -43,6 +48,7 @@ public sealed class OpenAiCompatibleQuestionGenerator(HttpClient client, LlmOpti
                 if (retried)
                     throw new GenerationException("The model endpoint timed out or could not be reached.");
             }
+
             retried = true;
             await Task.Delay(TimeSpan.FromSeconds(1), cancellationToken);
         }
@@ -71,11 +77,15 @@ public sealed class OpenAiCompatibleQuestionGenerator(HttpClient client, LlmOpti
             ["temperature"] = request.RegenerationRound == 0 ? options.Temperature : Math.Min(1.0, options.Temperature + 0.15 * request.RegenerationRound),
             ["stream"] = false
         };
+
         if (schema)
             body["response_format"] = new { type = "json_schema", json_schema = new { name = "quiz_questions", strict = true, schema = JsonSerializer.Deserialize<JsonElement>(request.Schema) } };
+
         var message = new HttpRequestMessage(HttpMethod.Post, options.BaseUrl.TrimEnd('/') + "/chat/completions") { Content = JsonContent.Create(body) };
+
         if (!string.IsNullOrWhiteSpace(options.ApiKey))
             message.Headers.Authorization = new AuthenticationHeaderValue("Bearer", options.ApiKey);
+
         message.Headers.UserAgent.ParseAdd("QuestionnaireFactory/1.0");
         return message;
     }

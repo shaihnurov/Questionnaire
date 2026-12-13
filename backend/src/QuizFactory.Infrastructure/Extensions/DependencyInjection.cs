@@ -1,8 +1,8 @@
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using QuizFactory.Application.Common.Interfaces;
 using QuizFactory.Application.Features.Generation;
 using QuizFactory.Infrastructure.Generation;
-using Microsoft.Extensions.DependencyInjection;
 
 namespace QuizFactory.Infrastructure.Extensions;
 
@@ -20,7 +20,9 @@ public static class DependencyInjection
         services.AddSingleton(provider => provider.GetRequiredService<LlmOptions>().Status);
         services.AddSingleton(provider => provider.GetRequiredService<IConfiguration>().GetSection("Generation").Get<GenerationOptions>() ?? new GenerationOptions());
         services.AddSingleton(Random.Shared);
+
         services.AddScoped<GenerationPipeline>();
+
         services.AddHttpClient<IQuestionGenerator, OpenAiCompatibleQuestionGenerator>(client => client.Timeout = Timeout.InfiniteTimeSpan)
             .RemoveAllLoggers()
             .ConfigurePrimaryHttpMessageHandler(provider => new SocketsHttpHandler
@@ -28,7 +30,9 @@ public static class DependencyInjection
                 AllowAutoRedirect = false,
                 ConnectTimeout = TimeSpan.FromSeconds(Math.Max(1, provider.GetRequiredService<LlmOptions>().ConnectTimeoutSeconds))
             });
+
         services.AddHostedService<GenerationWorker>();
+
         return services;
     }
 }

@@ -1,4 +1,3 @@
-using System.Net;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
@@ -8,6 +7,7 @@ using QuizFactory.Domain.Entities;
 using QuizFactory.Domain.Enums;
 using QuizFactory.Persistence.Context;
 using QuizFactory.Tests.Domain;
+using System.Net;
 
 namespace QuizFactory.IntegrationTests.Persistence.Context;
 

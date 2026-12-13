@@ -1,6 +1,3 @@
-using System.Net;
-using System.Net.Http.Json;
-using System.Text.Json;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -11,6 +8,9 @@ using QuizFactory.Domain.Enums;
 using QuizFactory.IntegrationTests.Persistence.Context;
 using QuizFactory.Persistence.Context;
 using QuizFactory.Tests.Domain;
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
 
 namespace QuizFactory.IntegrationTests.Api;
 

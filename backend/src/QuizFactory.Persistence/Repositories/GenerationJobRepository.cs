@@ -1,7 +1,7 @@
-using QuizFactory.Application.Features.Generation;
-using Npgsql;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using QuizFactory.Application.Common.Interfaces.Repositories;
+using QuizFactory.Application.Features.Generation;
 using QuizFactory.Domain.Entities;
 using QuizFactory.Domain.Enums;
 using QuizFactory.Persistence.Context;
@@ -34,7 +34,7 @@ internal sealed class GenerationJobRepository(QuizFactoryDbContext db) : IGenera
     /// <summary>
     /// Выбирает ожидающие и выполняемые задания
     /// </summary>
-    private IQueryable<GenerationJob> ActiveJobs() => 
+    private IQueryable<GenerationJob> ActiveJobs() =>
         db.Set<GenerationJob>().Where(job => job.State == GenerationState.Pending || job.State == GenerationState.Running);
 
     /// <summary>
@@ -51,7 +51,13 @@ internal sealed class GenerationJobRepository(QuizFactoryDbContext db) : IGenera
             .ThenByDescending(job => job.QueuedAt).ThenBy(job => job.Id)
             .Select(job => new
             {
-                job.Id, job.TopicId, job.State, job.Stage, job.CompletedQuizzes, job.Error, job.FailedQuizzes,
+                job.Id,
+                job.TopicId,
+                job.State,
+                job.Stage,
+                job.CompletedQuizzes,
+                job.Error,
+                job.FailedQuizzes,
                 Links = db.Set<Quiz>().Where(quiz => quiz.GenerationJobId == job.Id).OrderBy(quiz => quiz.Kind).Select(quiz => new { quiz.Id, quiz.Kind }).ToArray()
             }).FirstOrDefaultAsync(token);
         if (item is null)

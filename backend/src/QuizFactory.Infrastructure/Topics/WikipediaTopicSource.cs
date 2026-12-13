@@ -1,13 +1,13 @@
-using System.Globalization;
-using System.Net;
-using System.Net.Http.Headers;
-using System.Text.Json;
-using System.Text.RegularExpressions;
 using QuizFactory.Application.Common.Interfaces;
 using QuizFactory.Application.Exceptions;
 using QuizFactory.Application.Features.Topics;
 using QuizFactory.Domain.Entities;
 using QuizFactory.Domain.ValueObjects;
+using System.Globalization;
+using System.Net;
+using System.Net.Http.Headers;
+using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace QuizFactory.Infrastructure.Topics;
 
@@ -50,14 +50,15 @@ public sealed partial class WikipediaTopicSource(HttpClient client, TimeProvider
             var feed = await ReadJsonAsync($"api/rest_v1/feed/featured/{date}", cancellationToken, allowNotFound: true);
             var mostRead = Property(feed, "mostread");
             var articles = Values(Property(mostRead, "articles")).ToArray();
+
             if (articles.Length == 0)
                 continue;
 
             if (!TryReadDay(String(mostRead, "date"), out var day))
                 throw new TopicSourceException("Wikipedia did not specify the ranking date.");
 
-            var ranked = articles.Select(ReadArticle).OfType<RankedTopic>()
-                .OrderBy(item => item.Rank).DistinctBy(item => item.PageId).Take(20).ToArray();
+            var ranked = articles.Select(ReadArticle).OfType<RankedTopic>().OrderBy(item => item.Rank).DistinctBy(item => item.PageId).Take(20).ToArray();
+
             if (ranked.Length > 0)
                 return new TopicRanking(day, ranked);
         }
@@ -71,6 +72,7 @@ public sealed partial class WikipediaTopicSource(HttpClient client, TimeProvider
     private static RankedTopic? ReadArticle(JsonElement article)
     {
         var title = String(Property(article, "titles"), "normalized") ?? String(article, "normalizedtitle") ?? String(article, "title")?.Replace('_', ' ');
+
         if (string.IsNullOrWhiteSpace(title) || title.Equals("Main Page", StringComparison.OrdinalIgnoreCase) ||
             title.StartsWith("Deaths in ", StringComparison.OrdinalIgnoreCase) || title.StartsWith("List of ", StringComparison.OrdinalIgnoreCase) ||
             Number(Property(article, "namespace"), "id") != 0 ||
@@ -81,6 +83,7 @@ public sealed partial class WikipediaTopicSource(HttpClient client, TimeProvider
         var rank = (int)Number(article, "rank")!.Value;
         var views = Number(article, "views")!.Value;
         var history = new List<DailyViews>();
+
         foreach (var observation in Values(Property(article, "view_history")))
         {
             if (TryReadDay(String(observation, "date"), out var day) && Number(observation, "views") is >= 0 and var count)
@@ -89,6 +92,7 @@ public sealed partial class WikipediaTopicSource(HttpClient client, TimeProvider
 
         var rawUrl = String(Property(Property(article, "content_urls"), "desktop"), "page");
         var url = HttpsUrl(rawUrl);
+
         if (url?.Host != "en.wikipedia.org")
             url = new Uri(FormattableString.Invariant($"https://en.wikipedia.org/?curid={pageId}"));
 
@@ -100,12 +104,13 @@ public sealed partial class WikipediaTopicSource(HttpClient client, TimeProvider
     /// </summary>
     private async Task<TopicMaterials> LoadMaterialsAsync(long pageId, CancellationToken cancellationToken)
     {
-        var request = FormattableString.Invariant(
-            $"{ActionApi}&pageids={pageId}&redirects=1&prop=extracts%7Cinfo%7Cimages&imlimit=100");
+        var request = FormattableString.Invariant($"{ActionApi}&pageids={pageId}&redirects=1&prop=extracts%7Cinfo%7Cimages&imlimit=100");
+
         var titles = new HashSet<string>(StringComparer.Ordinal);
         string? extract = null;
         long? revision = null;
         var continuation = "";
+
         do
         {
             var response = await ReadJsonAsync(request + continuation, cancellationToken);
@@ -125,10 +130,10 @@ public sealed partial class WikipediaTopicSource(HttpClient client, TimeProvider
         if (string.IsNullOrWhiteSpace(extract) || revision is not > 0)
             throw new TopicSourceException("Wikipedia did not return the full article.");
 
-        var fragments = ReadProse(extract)
-            .Select((item, index) => new SourceFragment(Guid.NewGuid(), index + 1, item)).ToArray();
+        var fragments = ReadProse(extract).Select((item, index) => new SourceFragment(Guid.NewGuid(), index + 1, item)).ToArray();
         var images = await LoadImagesAsync(titles, cancellationToken);
         var url = new Uri(FormattableString.Invariant($"https://en.wikipedia.org/wiki/Special:PermanentLink/{revision}"));
+
         return new TopicMaterials(url, clock.GetUtcNow(), fragments, images);
     }
 
@@ -140,6 +145,7 @@ public sealed partial class WikipediaTopicSource(HttpClient client, TimeProvider
         string[] excluded = ["Notes", "References", "External links", "See also", "Further reading"];
         var skippedContainers = 0;
         var excludedLevel = int.MaxValue;
+
         foreach (Match element in ProseElement().Matches(extract))
         {
             if (element.Groups["container"].Success)
@@ -147,11 +153,13 @@ public sealed partial class WikipediaTopicSource(HttpClient client, TimeProvider
                 skippedContainers = element.Groups["close"].Success ? Math.Max(0, skippedContainers - 1) : skippedContainers + 1;
                 continue;
             }
+
             if (skippedContainers > 0 || !element.Groups["block"].Success)
                 continue;
 
             var tag = element.Groups["block"].Value;
             var text = PlainText(element.Groups["text"].Value);
+
             if (tag.Length == 2)
             {
                 var level = tag[1] - '0';
@@ -175,6 +183,7 @@ public sealed partial class WikipediaTopicSource(HttpClient client, TimeProvider
             var request = $"{ActionApi}&titles={encoded}&redirects=1&prop=imageinfo&iilimit=1&iiprop=url%7Cmime%7Csize%7Cextmetadata" +
                 "&iiextmetadatafilter=ImageDescription%7CArtist%7CAttribution%7CLicense%7CLicenseShortName%7CLicenseUrl%7CNonFree";
             var continuation = "";
+
             do
             {
                 var response = await ReadJsonAsync(request + continuation, cancellationToken);
@@ -192,7 +201,7 @@ public sealed partial class WikipediaTopicSource(HttpClient client, TimeProvider
             while (continuation.Length > 0);
         }
 
-        return images.Values.ToArray();
+        return [.. images.Values];
     }
 
     /// <summary>
@@ -205,6 +214,7 @@ public sealed partial class WikipediaTopicSource(HttpClient client, TimeProvider
         var license = Metadata(metadata, "License")?.Trim();
         var shortName = Metadata(metadata, "LicenseShortName")?.Trim();
         var author = PlainText(Metadata(metadata, "Attribution") ?? "");
+
         if (author.Length == 0)
             author = PlainText(Metadata(metadata, "Artist") ?? "");
 
@@ -213,7 +223,9 @@ public sealed partial class WikipediaTopicSource(HttpClient client, TimeProvider
         if (nonFree.ValueKind is not (JsonValueKind.Undefined or JsonValueKind.Null or JsonValueKind.False) &&
             (nonFree.ValueKind != JsonValueKind.String || nonFree.GetString()?.ToLowerInvariant() is not ("" or "false" or "0")))
             return null;
+
         var description = PlainText(Metadata(metadata, "ImageDescription") ?? "");
+
         if (description.Length == 0 || Number(image, "width") is not >= 400 || String(image, "mime") is not ("image/jpeg" or "image/png" or "image/webp"))
             return null;
         if (!IsFreeLicense(license ?? shortName) || (!string.IsNullOrEmpty(shortName) && !IsFreeLicense(shortName)) || url is null || filePage is null || author.Length == 0)
@@ -313,8 +325,7 @@ public sealed partial class WikipediaTopicSource(HttpClient client, TimeProvider
     {
         var continuation = Property(response, "continue");
         return continuation.ValueKind == JsonValueKind.Object
-            ? string.Concat(continuation.EnumerateObject().Select(item => "&" + Uri.EscapeDataString(item.Name) + "=" + Uri.EscapeDataString(item.Value.ToString())))
-            : "";
+            ? string.Concat(continuation.EnumerateObject().Select(item => "&" + Uri.EscapeDataString(item.Name) + "=" + Uri.EscapeDataString(item.Value.ToString()))) : "";
     }
 
     /// <summary>
@@ -326,7 +337,7 @@ public sealed partial class WikipediaTopicSource(HttpClient client, TimeProvider
     /// <summary>
     /// Читает массив или возвращает пустую последовательность
     /// </summary>
-    private static IEnumerable<JsonElement> Values(JsonElement data) => data.ValueKind == JsonValueKind.Array ? data.EnumerateArray() : [];
+    private static JsonElement.ArrayEnumerator Values(JsonElement data) => data.ValueKind == JsonValueKind.Array ? data.EnumerateArray() : default;
 
     /// <summary>
     /// Читает строковое свойство JSON
@@ -363,7 +374,7 @@ public sealed partial class WikipediaTopicSource(HttpClient client, TimeProvider
     /// <summary>
     /// Распознаёт абзацы, заголовки и границы списков и таблиц в HTML-выдаче TextExtracts
     /// </summary>
-    [GeneratedRegex(@"<!--.*?-->|<(?<close>/)?(?<container>table|ul|ol|dl)(?=[\s>])[^>]*>|<(?<block>p|h[1-6])(?=[\s>])[^>]*>(?<text>.*?)</\k<block>\s*>",
+    [GeneratedRegex(@"<!--.*?-->|<(?<close>/)?(?<container>table|ul|ol|dl)(?=[\s>])[^>]*>|<(?<block>(?<paragraph>p)|h(?<level>[1-6]))(?=[\s>])[^>]*>(?<text>.*?)</(?(paragraph)p|h(?-i:\k<level>))\s*>",
         RegexOptions.Singleline | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex ProseElement();
 

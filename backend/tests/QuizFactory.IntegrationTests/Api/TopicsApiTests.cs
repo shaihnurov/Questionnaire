@@ -1,8 +1,3 @@
-using System.Net;
-using System.Net.Http.Json;
-using System.Text.Json;
-using System.Text.Json.Nodes;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.DependencyInjection;
 using QuizFactory.Application.Common.Interfaces;
 using QuizFactory.Application.Common.Interfaces.Repositories;
@@ -12,6 +7,10 @@ using QuizFactory.Domain.ValueObjects;
 using QuizFactory.Infrastructure.Topics;
 using QuizFactory.IntegrationTests.Infrastructure.Topics;
 using QuizFactory.IntegrationTests.Persistence.Context;
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace QuizFactory.IntegrationTests.Api;
 

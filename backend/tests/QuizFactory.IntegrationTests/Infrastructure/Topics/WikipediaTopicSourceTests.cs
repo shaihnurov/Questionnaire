@@ -1,12 +1,12 @@
-using System.Net;
-using System.Net.Http.Headers;
-using System.Text;
-using System.Text.Json.Nodes;
 using QuizFactory.Application.Exceptions;
 using QuizFactory.Application.Features.Topics;
 using QuizFactory.Domain.Entities;
 using QuizFactory.Domain.ValueObjects;
 using QuizFactory.Infrastructure.Topics;
+using System.Net;
+using System.Net.Http.Headers;
+using System.Text;
+using System.Text.Json.Nodes;
 
 namespace QuizFactory.IntegrationTests.Infrastructure.Topics;
 

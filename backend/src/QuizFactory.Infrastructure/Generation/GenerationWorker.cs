@@ -34,6 +34,7 @@ public sealed class GenerationWorker(IServiceScopeFactory scopes, IConfiguration
                 {
                     foreach (var stale in active.Where(item => item.State == GenerationState.Running))
                         stale.Recover();
+
                     await services.GetRequiredService<IUnitOfWork>().SaveChangesAsync(stoppingToken);
                     recover = false;
                 }
@@ -43,11 +44,9 @@ public sealed class GenerationWorker(IServiceScopeFactory scopes, IConfiguration
                     {
                         await services.GetRequiredService<GenerationPipeline>().RunAsync(job, (kind, round, rejected, repaired) =>
                         {
-                            logger.LogInformation("Generation job {JobId}, quiz {QuizKind}, round {Round}: rejected slots [{RejectedSlots}]",
-                                job.Id, kind, round, rejected);
+                            logger.LogInformation("Generation job {JobId}, quiz {QuizKind}, round {Round}: rejected slots [{RejectedSlots}]", job.Id, kind, round, rejected);
                             if (repaired > 0)
-                                logger.LogInformation("Generation job {JobId}, quiz {QuizKind}, round {Round}: quote_repaired={RepairedQuoteCount}",
-                                    job.Id, kind, round, repaired);
+                                logger.LogInformation("Generation job {JobId}, quiz {QuizKind}, round {Round}: quote_repaired={RepairedQuoteCount}", job.Id, kind, round, repaired);
                         }, stoppingToken);
                     }
                     catch (Exception ex) when (!stoppingToken.IsCancellationRequested)
@@ -74,12 +73,17 @@ public sealed class GenerationWorker(IServiceScopeFactory scopes, IConfiguration
         await using var scope = scopes.CreateAsyncScope();
         var jobs = scope.ServiceProvider.GetRequiredService<IGenerationJobRepository>();
         var job = await jobs.GetAsync(id, token);
+
         if (job is null || job.State == GenerationState.Completed)
             return;
+
         if (job.State == GenerationState.Pending)
             job.Start();
+
         job.Fail(exception is GenerationException failure ? failure.Message : $"Generation failed during {job.Stage}. Please retry.");
+
         await scope.ServiceProvider.GetRequiredService<IUnitOfWork>().SaveChangesAsync(token);
+
         logger.LogWarning("Generation job {JobId} failed during {Stage} ({ErrorType})", id, job.Stage, exception.GetType().Name);
     }
 }

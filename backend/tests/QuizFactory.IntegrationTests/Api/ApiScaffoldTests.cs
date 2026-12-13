@@ -1,6 +1,3 @@
-using System.Net;
-using System.Net.Http.Json;
-using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -8,6 +5,9 @@ using Microsoft.Extensions.Hosting;
 using Npgsql;
 using QuizFactory.Infrastructure.Generation;
 using QuizFactory.IntegrationTests.Api.Controllers;
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
 
 namespace QuizFactory.IntegrationTests.Api;
 

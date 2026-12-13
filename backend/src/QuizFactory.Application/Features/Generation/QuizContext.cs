@@ -39,7 +39,7 @@ public sealed partial record QuizContext(QuizKind Kind, SourceFragment[] Fragmen
         var remaining = budget - chosen.Sum(image => (long)image.Description.Length);
         var length = source.Fragments.Sum(item => item.Text.Length);
 
-        var reserve = kind == QuizKind.MixedChallenge 
+        var reserve = kind == QuizKind.MixedChallenge
             ? Math.Min(remaining - chosen.Length, Math.Max(Math.Min(4, source.Fragments.Length), Math.Min(remaining / 2, length / 4))) : 0;
 
         if (remaining < chosen.Length + (kind == QuizKind.PictureGuess ? 0 : 1) || length < 4)
@@ -65,12 +65,12 @@ public sealed partial record QuizContext(QuizKind Kind, SourceFragment[] Fragmen
     /// </summary>
     private static SourceFragment[] Window(SourceSnapshot source, QuizKind kind, int length, int budget)
     {
-        var index = kind switch 
-        { 
-            QuizKind.QuickFacts => 0, 
-            QuizKind.TrueOrFalse => 1, 
-            QuizKind.MixedChallenge => 2, 
-            _ => 3 
+        var index = kind switch
+        {
+            QuizKind.QuickFacts => 0,
+            QuizKind.TrueOrFalse => 1,
+            QuizKind.MixedChallenge => 2,
+            _ => 3
         };
 
         var boundaries = new List<int>();

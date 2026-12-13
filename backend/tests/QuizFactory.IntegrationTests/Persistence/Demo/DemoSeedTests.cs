@@ -1,6 +1,3 @@
-using System.Net.Http.Json;
-using System.Text.Json;
-using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -13,6 +10,8 @@ using QuizFactory.Domain.Enums;
 using QuizFactory.Persistence.Context;
 using QuizFactory.Persistence.Demo;
 using QuizFactory.Tests.Domain;
+using System.Net.Http.Json;
+using System.Text.Json;
 using Testcontainers.PostgreSql;
 
 namespace QuizFactory.IntegrationTests.Persistence.Demo;
